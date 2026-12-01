@@ -1,0 +1,55 @@
+<section class="notifications" aria-label="Thông báo của tôi" [attr.aria-busy]="loading() || saving()">
+  @if (!loading() && !loadError()) {
+    <div class="toolbar">
+      <button type="button" [disabled]="saving()" (click)="load(1)">Làm mới</button>
+      @if (result().items.length) {
+        <button type="button" [disabled]="saving()" (click)="markRead()">Đánh dấu tất cả đã đọc</button>
+      }
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="state" role="status">Đang tải thông báo…</p>
+  } @else if (loadError()) {
+    <div class="state">
+      <p role="alert">{{ loadError() }}</p>
+      <button type="button" (click)="retry()">Thử lại</button>
+    </div>
+  } @else if (!result().items.length) {
+    <p class="state" role="status">Bạn chưa có thông báo.</p>
+  } @else {
+    @if (actionError()) {
+      <p class="state error" role="alert">{{ actionError() }}</p>
+    }
+
+    <ul class="list">
+      @for (item of result().items; track item.id) {
+        <li class="notification" [class.unread]="!item.isRead">
+          <div class="details">
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.message }}</p>
+            <div class="metadata">
+              <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+              <span>{{ item.isRead ? 'Đã đọc' : 'Chưa đọc' }}</span>
+            </div>
+          </div>
+          @if (!item.isRead) {
+            <button type="button" [disabled]="saving()" (click)="markRead(item.id)">Đánh dấu đã đọc</button>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (result().page > 1 || result().hasMore) {
+      <nav class="pagination" aria-label="Phân trang thông báo">
+        <button type="button" [disabled]="saving() || result().page === 1" (click)="load(result().page - 1)">
+          Trang trước
+        </button>
+        <span>Trang {{ result().page }}</span>
+        <button type="button" [disabled]="saving() || !result().hasMore" (click)="load(result().page + 1)">
+          Trang sau
+        </button>
+      </nav>
+    }
+  }
+</section>

@@ -1,7 +1,10 @@
 ﻿
+using HRShiftManagement.Infrastructure.Configurations;
 using HRShiftManagement.Infrastructure.Persistence.Context;
+using HRShiftManagement.Infrastructure.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace HRShiftManagement.Infrastructure.Tests.Fixtures;
 
@@ -30,6 +33,9 @@ public sealed class TestDatabaseFixture : IAsyncDisposable
     {
         await Context.Database.EnsureCreatedAsync();
     }
+
+    public NotificationPublisher CreateNotificationPublisher(TimeProvider? timeProvider = null, bool enabled = true) =>
+        new(Context, Options.Create(new NotificationOptions { Enabled = enabled }), timeProvider ?? TimeProvider.System);
 
     public async ValueTask DisposeAsync()
     {

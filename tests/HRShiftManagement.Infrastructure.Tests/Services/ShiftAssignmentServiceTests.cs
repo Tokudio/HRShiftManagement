@@ -103,7 +103,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var result = await service.GetEmployeesAsync();
 
@@ -132,7 +132,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(shift, WorkDate, a, b));
@@ -173,7 +173,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.AssignAsync(
@@ -206,7 +206,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await Assert.ThrowsAsync<ArgumentException>(
             () => service.AssignAsync(
@@ -238,7 +238,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(shift, WorkDate, a));
@@ -270,7 +270,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(shift, WorkDate, employee));
@@ -304,7 +304,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(first, WorkDate, employee));
@@ -335,7 +335,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(first, WorkDate, employee));
@@ -372,7 +372,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(night, WorkDate, employee));
@@ -406,7 +406,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(shift, WorkDate, a, b));
@@ -447,7 +447,7 @@ public class ShiftAssignmentServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service =
-            new ShiftAssignmentService(fixture.Context);
+            new ShiftAssignmentService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.AssignAsync(
             Request(shift, WorkDate, employee));

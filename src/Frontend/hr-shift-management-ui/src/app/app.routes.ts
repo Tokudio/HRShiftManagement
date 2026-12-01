@@ -267,6 +267,11 @@ export const routes: Routes = [
           import(
             './features/my-schedule/my-schedule'
           ).then(m => m.MySchedule)
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./features/notifications/notifications').then(m => m.Notifications)
       }
 
     ]

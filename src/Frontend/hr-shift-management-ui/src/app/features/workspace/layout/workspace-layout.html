@@ -65,6 +65,9 @@
       </div>
 
       <div class="header-actions">
+        @if (role === 'employee') {
+          <app-notification-bell />
+        }
         <span class="help-icon">?</span>
 
         <button
