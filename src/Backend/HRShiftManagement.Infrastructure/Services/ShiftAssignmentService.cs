@@ -20,10 +20,12 @@ namespace HRShiftManagement.Infrastructure.Services;
 public class ShiftAssignmentService : IShiftAssignmentService
 {
     private readonly ApplicationDbContext _db;
+    private readonly NotificationPublisher _notifications;
 
-    public ShiftAssignmentService(ApplicationDbContext db)
+    public ShiftAssignmentService(ApplicationDbContext db, NotificationPublisher notifications)
     {
         _db = db;
+        _notifications = notifications;
     }
 
     // =====================================================
@@ -275,7 +277,8 @@ public class ShiftAssignmentService : IShiftAssignmentService
             }
         }
 
-        // Luu cac nhan vien vao ca
+        // Lưu phân công và thông báo trong cùng transaction.
+        var now = _notifications.UtcNow;
         foreach (var employeeId in ids)
         {
             _db.ShiftAssignments.Add(new ShiftAssignment
@@ -284,13 +287,16 @@ public class ShiftAssignmentService : IShiftAssignmentService
                 ShiftId = shift.Id,
                 EmployeeId = employeeId,
                 WorkDate = request.WorkDate,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = now.UtcDateTime
             });
+
+            if (_notifications.Enabled)
+                _notifications.Add(employeeId, request.WorkDate, shift, NotificationType.ShiftAssigned, "Bạn được phân công ca mới", now);
         }
 
         await _db.SaveChangesAsync(ct);
 
-        // Xac nhan Transaction
+        // Xác nhận transaction để phân công và thông báo cùng có hiệu lực.
         await transaction.CommitAsync(ct);
     }
 
@@ -325,7 +331,7 @@ public class ShiftAssignmentService : IShiftAssignmentService
     }
 
     // =====================================================
-    // US 2.2 - 6. Xoa mot nhan vien khoi ca lam viec
+    // US 2.2 - 6. Gỡ một nhân viên khỏi ca làm việc
     // =====================================================
     public async Task<bool> RemoveAsync(
         Guid shiftId,
@@ -333,9 +339,15 @@ public class ShiftAssignmentService : IShiftAssignmentService
         Guid employeeId,
         CancellationToken ct = default)
     {
-        // Tim phan cong cua nhan vien
-        var assignment = await _db.ShiftAssignments
-            .FirstOrDefaultAsync(a =>
+        await using var transaction = _notifications.Enabled
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+
+        var assignments = _db.ShiftAssignments.AsQueryable();
+        if (_notifications.Enabled)
+            assignments = assignments.Include(assignment => assignment.Shift);
+
+        var assignment = await assignments.FirstOrDefaultAsync(a =>
                 a.ShiftId == shiftId &&
                 a.WorkDate == workDate &&
                 a.EmployeeId == employeeId,
@@ -346,11 +358,18 @@ public class ShiftAssignmentService : IShiftAssignmentService
             return false;
         }
 
-        // Chi xoa lich phan cong
-        // Khong xoa nhan vien hoac ca lam viec
         _db.ShiftAssignments.Remove(assignment);
+        if (_notifications.Enabled)
+        {
+            var now = _notifications.UtcNow;
+            var shift = assignment.Shift;
+            if (NotificationPublisher.HasNotEnded(workDate, shift.StartTime, shift.EndTime, _notifications.GetLocalTime(now)))
+                _notifications.Add(employeeId, workDate, shift, NotificationType.ShiftUpdated, "Ca làm việc của bạn đã bị gỡ", now);
+        }
 
         await _db.SaveChangesAsync(ct);
+        if (transaction != null)
+            await transaction.CommitAsync(ct);
 
         return true;
     }

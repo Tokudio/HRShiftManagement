@@ -10,6 +10,7 @@ import {
 } from '@angular/router';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { NotificationBell } from '../../notifications/notification-bell';
 
 // Cau truc mot muc trong Sidebar
 interface WorkmateLink {
@@ -26,7 +27,8 @@ interface WorkmateLink {
     CommonModule,
     RouterOutlet,
     RouterLink,
-    RouterLinkActive
+    RouterLinkActive,
+    NotificationBell
   ],
 
   templateUrl: './workspace-layout.html',
@@ -114,7 +116,8 @@ export class WorkspaceLayout {
     },
     {
       label: 'Thông báo',
-      icon: '◉'
+      icon: '◉',
+      path: '/employee/notifications'
     },
     {
       label: 'Đồng bộ lịch cá nhân',
@@ -155,6 +158,10 @@ export class WorkspaceLayout {
 
   get title(): string {
     const path = this.router.url;
+
+    if (path.includes('/employee/notifications')) {
+      return 'Thông báo';
+    }
 
     if (path.includes('/employees/new')) {
       return 'Tạo hồ sơ nhân viên';

@@ -22,6 +22,8 @@ public static class InfrastructureServiceRegistration
 
         // Configure JWT settings
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
+        services.AddSingleton(TimeProvider.System);
 
         // Register Security Services
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
@@ -31,6 +33,8 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IShiftService, ShiftService>();
         services.AddScoped<IShiftAssignmentService, ShiftAssignmentService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<NotificationPublisher>();
         services.AddScoped<IEmployeeProfileService, EmployeeProfileService>();
         services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
         services.AddScoped<IUserManagementService, UserManagementService>();

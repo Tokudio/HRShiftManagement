@@ -45,6 +45,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<EmployeeProfile> EmployeeProfiles
         => Set<EmployeeProfile>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
 
     // ============================================
     // Cau hinh cac Entity

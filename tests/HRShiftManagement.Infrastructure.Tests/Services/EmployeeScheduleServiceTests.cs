@@ -110,7 +110,7 @@ public class EmployeeScheduleServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service = new ShiftAssignmentService(
-            fixture.Context
+            fixture.Context, fixture.CreateNotificationPublisher()
         );
 
         // Nhan vien A xem lich cua minh
@@ -172,7 +172,7 @@ public class EmployeeScheduleServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service = new ShiftAssignmentService(
-            fixture.Context
+            fixture.Context, fixture.CreateNotificationPublisher()
         );
 
         var result =
@@ -215,7 +215,7 @@ public class EmployeeScheduleServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service = new ShiftAssignmentService(
-            fixture.Context
+            fixture.Context, fixture.CreateNotificationPublisher()
         );
 
         var result =
@@ -241,7 +241,7 @@ public class EmployeeScheduleServiceTests
         await fixture.InitializeAsync();
 
         var service = new ShiftAssignmentService(
-            fixture.Context
+            fixture.Context, fixture.CreateNotificationPublisher()
         );
 
         await Assert.ThrowsAsync<ArgumentException>(
@@ -270,7 +270,7 @@ public class EmployeeScheduleServiceTests
         await fixture.InitializeAsync();
 
         var service = new ShiftAssignmentService(
-            fixture.Context
+            fixture.Context, fixture.CreateNotificationPublisher()
         );
 
         await Assert.ThrowsAsync<ArgumentException>(
@@ -309,7 +309,7 @@ public class EmployeeScheduleServiceTests
         await fixture.Context.SaveChangesAsync();
 
         var service = new ShiftAssignmentService(
-            fixture.Context
+            fixture.Context, fixture.CreateNotificationPublisher()
         );
 
         // Lich truoc khi xoa

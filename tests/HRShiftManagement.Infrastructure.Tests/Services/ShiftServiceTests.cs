@@ -35,7 +35,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var request = ValidRequest();
 
@@ -67,7 +67,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var request = ValidRequest(name);
 
@@ -90,7 +90,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var request = ValidRequest();
 
@@ -115,7 +115,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var request = ValidRequest();
 
@@ -137,7 +137,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var request = ValidRequest("Ca dem");
 
@@ -160,7 +160,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var request = ValidRequest("Ca dem");
 
@@ -195,7 +195,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         await service.CreateAsync(
             ValidRequest("Ca sang")
@@ -222,7 +222,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var created = await service.CreateAsync(
             ValidRequest()
@@ -263,7 +263,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var shift = await service.CreateAsync(
             ValidRequest()
@@ -290,7 +290,7 @@ public class ShiftServiceTests
         await using var fixture = new TestDatabaseFixture();
         await fixture.InitializeAsync();
 
-        var service = new ShiftService(fixture.Context);
+        var service = new ShiftService(fixture.Context, fixture.CreateNotificationPublisher());
 
         var shift = await service.CreateAsync(
             ValidRequest()

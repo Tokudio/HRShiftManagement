@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -7,6 +8,7 @@ using HRShiftManagement.Application.Common;
 using HRShiftManagement.Application.DTOs.Shifts;
 using HRShiftManagement.Application.Interfaces;
 using HRShiftManagement.Domain.Entities;
+using HRShiftManagement.Domain.Enums;
 using HRShiftManagement.Infrastructure.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,10 +17,12 @@ namespace HRShiftManagement.Infrastructure.Services;
 public class ShiftService : IShiftService
 {
     private readonly ApplicationDbContext _db;
+    private readonly NotificationPublisher _notifications;
 
-    public ShiftService(ApplicationDbContext db)
+    public ShiftService(ApplicationDbContext db, NotificationPublisher notifications)
     {
         _db = db;
+        _notifications = notifications;
     }
 
     // Lay danh sach ca
@@ -93,12 +97,16 @@ public class ShiftService : IShiftService
         return ToResponse(shift, true);
     }
 
-    // Chinh sua ca
+    // Chỉnh sửa mẫu ca
     public async Task<ShiftResponse?> UpdateAsync(
         Guid id, ShiftRequest request,
         CancellationToken ct = default)
     {
         var name = Validate(request);
+
+        await using var transaction = _notifications.Enabled
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
 
         var shift = await _db.Shifts
             .FindAsync(new object[] { id }, ct);
@@ -108,16 +116,34 @@ public class ShiftService : IShiftService
 
         await CheckNameAsync(name, id, ct);
 
+        var previousName = shift.Name;
+        var previousStart = shift.StartTime;
+        var previousEnd = shift.EndTime;
+        var now = _notifications.UtcNow;
+
         shift.Name = name;
         shift.StartTime = request.StartTime!.Value;
         shift.EndTime = request.EndTime!.Value;
         shift.MinEmployees = request.MinEmployees;
         shift.MaxEmployees = request.MaxEmployees;
-        shift.UpdatedAt = DateTime.UtcNow;
+        shift.UpdatedAt = now.UtcDateTime;
 
         try
         {
             await _db.SaveChangesAsync(ct);
+
+            if (transaction != null)
+            {
+                if (HasScheduleChanged(shift, previousName, previousStart, previousEnd))
+                {
+                    // So sánh giờ đã lưu vì cột time(0) chỉ giữ độ chính xác đến giây.
+                    await _db.Entry(shift).ReloadAsync(ct);
+                    if (HasScheduleChanged(shift, previousName, previousStart, previousEnd))
+                        await PublishScheduleChangesAsync(shift, previousStart, previousEnd, now, ct);
+                }
+
+                await transaction.CommitAsync(ct);
+            }
         }
         catch (DbUpdateException)
         {
@@ -129,6 +155,41 @@ public class ShiftService : IShiftService
             .AnyAsync(a => a.ShiftId == id, ct);
 
         return ToResponse(shift, canDelete);
+    }
+
+    private static bool HasScheduleChanged(Shift shift, string name, TimeOnly start, TimeOnly end) =>
+        shift.Name != name || shift.StartTime != start || shift.EndTime != end;
+
+    private async Task PublishScheduleChangesAsync(
+        Shift shift,
+        TimeOnly previousStart,
+        TimeOnly previousEnd,
+        DateTimeOffset utcNow,
+        CancellationToken ct)
+    {
+        var localNow = _notifications.GetLocalTime(utcNow);
+        // Ca qua đêm bắt đầu từ hôm qua vẫn có thể đang diễn ra.
+        var earliestDate = DateOnly.FromDateTime(localNow.DateTime).AddDays(-1);
+        var assignments = await _db.ShiftAssignments
+            .Where(assignment => assignment.ShiftId == shift.Id && assignment.WorkDate >= earliestDate)
+            .Select(assignment => new { assignment.EmployeeId, assignment.WorkDate })
+            .Distinct()
+            .ToListAsync(ct);
+        var affected = assignments.Where(assignment =>
+            NotificationPublisher.HasNotEnded(assignment.WorkDate, previousStart, previousEnd, localNow) ||
+            NotificationPublisher.HasNotEnded(assignment.WorkDate, shift.StartTime, shift.EndTime, localNow))
+            .ToList();
+
+        if (affected.Count == 0)
+            return;
+
+        foreach (var assignment in affected)
+        {
+            _notifications.Add(assignment.EmployeeId, assignment.WorkDate, shift,
+                NotificationType.ShiftUpdated, "Ca làm việc của bạn đã thay đổi", utcNow);
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     // Xoa ca neu khong co lich phan cong

@@ -1,3 +1,6 @@
+-- Tệp tham chiếu lịch sử. Xem hướng dẫn ở cuối file và chỉ chạy script riêng đã được review.
+-- Phase 1 dùng database/Scripts/AddNotifications.sql.
+-- Phase 1.2 dùng database/Scripts/ReconcileMigrationHistory.sql khi baseline cần đồng bộ.
 
 USE HRShiftManagementDb;
 GO
@@ -162,5 +165,219 @@ BEGIN
     WHERE UserId IS NOT NULL;
 END;
 GO
+
+/*
+QUY TRÌNH ĐỒNG BỘ SQL CHO PHASE 1 — NOTIFICATION MANAGEMENT
+
+1. Sau khi thay đổi được merge, cập nhật nhánh main của nhóm và đọc hướng dẫn SQL
+   của đợt cập nhật. Kiểm tra connection string Development của máy mình, tránh
+   đưa credentials vào Git.
+
+2. Xác định thứ tự schema.
+   - database/HRShiftManagement.sql là script khởi tạo Authentication.
+   - Các đoạn cũ ở trên ghi lại DDL từng dùng cho Shifts, ShiftAssignments và
+     EmployeeProfiles. Có các phương án cũ trùng phạm vi, nên không chạy cả file
+     updateSQL.txt. Không dùng các đoạn này để bổ sung lịch sử EF Core.
+   - Đích chạy Notification phải có schema khớp ba migration đã ghi nhận theo thứ
+     tự InitialAuthentication, AddShiftManagement, AddEmployeeProfiles.
+   - database/Scripts/AddNotifications.sql là script duy nhất cho Notification.
+
+3. Backup đầy đủ database Development cá nhân. Mở cửa sổ query mới trong SSMS.
+   Xác nhận instance và chọn HRShiftManagementDb. Chạy riêng các lệnh SELECT để
+   đối chiếu schema và lịch sử trước khi chạy script đã được nhóm duyệt.
+
+4. Chọn luồng theo kết quả audit của từng database.
+   - Đủ ba migration nền và schema khớp: bỏ qua reconciliation. Khi deployment
+     được duyệt, chạy toàn bộ database/Scripts/AddNotifications.sql.
+   - Thiếu migration history nhưng schema tương đương: đối chiếu tên và cấu trúc
+     ràng buộc, xin duyệt reconciliation riêng, chạy script phù hợp và xác minh
+     lại baseline trước AddNotifications.
+   - Schema hoặc lịch sử ngoài baseline đã duyệt: dừng và gửi metadata cho nhóm.
+   - Đã áp dụng AddNotifications: đối chiếu cả migration history lẫn schema.
+     Nếu cả hai khớp, lần chạy lại AddNotifications chỉ xác minh. Mismatch cần
+     review riêng.
+   Quy trình chung là Backup → Audit → Reconciliation nếu cần → AddNotifications
+   → Verify. Nếu vừa reconciliation, tạo và xác minh full backup mới trước khi
+   thêm Notifications.
+
+5. Sau khi chạy thành công, mở query riêng và sao chép các lệnh SELECT bên dưới.
+   Kỳ vọng một dòng lịch sử AddNotifications, bảng dbo.Notifications với 15 cột,
+   PK_Notifications, FK_Notifications_Users_UserId (NO_ACTION), hai CHECK
+   constraints đang bật và hai index nghiệp vụ. Index Unread lọc IsRead = 0.
+
+6. Build backend bằng dotnet build HRShiftManagement.sln. Trong
+   src/Frontend/hr-shift-management-ui, chạy npm.cmd run build -- --configuration production.
+   Phase 1.4 dừng ở xác minh schema và hồi quy. Bật Notifications__Enabled và
+   kiểm thử luồng thông báo nghiệp vụ thuộc Phase 1.5, sau phê duyệt riêng.
+
+LỆNH XÁC MINH CHỈ ĐỌC — SAO CHÉP TỪ DÒNG SELECT ĐẦU TIÊN
+
+SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
+
+SELECT name AS TableName
+FROM sys.tables
+WHERE schema_id = SCHEMA_ID(N'dbo')
+  AND name IN (N'Users', N'RefreshTokens', N'Shifts', N'ShiftAssignments',
+               N'EmployeeProfiles', N'__EFMigrationsHistory', N'Notifications')
+ORDER BY name;
+
+SELECT MigrationId, ProductVersion
+FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
+
+SELECT name, TYPE_NAME(user_type_id) AS DataType, max_length, scale, is_nullable
+FROM sys.columns
+WHERE object_id = OBJECT_ID(N'dbo.Notifications', N'U')
+ORDER BY column_id;
+
+SELECT name, OBJECT_SCHEMA_NAME(referenced_object_id) AS TargetSchema,
+       OBJECT_NAME(referenced_object_id) AS TargetTable,
+       delete_referential_action_desc, is_disabled, is_not_trusted
+FROM sys.foreign_keys
+WHERE parent_object_id = OBJECT_ID(N'dbo.Notifications', N'U');
+
+SELECT name, definition, is_disabled, is_not_trusted
+FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID(N'dbo.Notifications', N'U');
+
+SELECT i.name, i.is_primary_key, i.is_unique, i.is_disabled, i.filter_definition,
+       c.name AS KeyColumn, ic.key_ordinal, ic.is_descending_key
+FROM sys.indexes AS i
+JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+WHERE i.object_id = OBJECT_ID(N'dbo.Notifications', N'U') AND ic.key_ordinal > 0
+ORDER BY i.name, ic.key_ordinal;
+*/
+
+/*
+PHASE 1.2 — ĐỒNG BỘ BASELINE TRƯỚC ADDNOTIFICATIONS
+
+Mỗi thành viên xác minh SERVERPROPERTY('ServerName') và DB_NAME(), audit schema
+và lịch sử của database Development được giao. Khi được duyệt, điền tên instance
+đã audit vào @ExpectedServer trong cửa sổ query của ReconcileMigrationHistory.sql.
+Script để trống biến này trong repository và sẽ dừng nếu chưa điền.
+Nếu tên ràng buộc, schema hoặc lịch sử khác các trường hợp script nhận diện,
+gửi kết quả audit cho nhóm. Không thay điều kiện kiểm tra để buộc script chạy.
+
+1. Backup và xác minh trước cửa sổ bảo trì
+   - Tạm dừng backend và các tác vụ ghi vào database đã xác minh. Trong SSMS,
+     chọn Databases > HRShiftManagementDb > Tasks > Back Up, chọn Full và Copy-only.
+     Chọn tệp .bak mới ở đường dẫn đã duyệt, SQL Server có quyền ghi và đủ dung
+     lượng. Bật backup checksum. Giữ bản backup trong vùng lưu trữ được bảo vệ.
+   - Trong query riêng, dùng RESTORE HEADERONLY FROM DISK = N'<đường dẫn đã duyệt>'
+     để kiểm tra DatabaseName, BackupType (1 = Full), Position và thời điểm backup.
+     Dùng RESTORE VERIFYONLY FROM DISK = N'<đường dẫn đã duyệt>'
+     WITH FILE = <Position>, CHECKSUM để xác nhận backup set đầy đủ, đọc được và
+     checksum hợp lệ. VERIFYONLY không thay thế việc kiểm chứng restore thực tế.
+   - Nếu backup hoặc verify lỗi, dừng và xử lý cùng người phụ trách database.
+
+2. Review schema và chạy riêng ReconcileMigrationHistory.sql sau khi được duyệt.
+   Script kiểm tra đúng đích, toàn bộ baseline trong dbo, các ràng buộc, dữ liệu
+   liên quan và lịch sử. Với trạng thái đã audit, nó đổi tên hai constraint
+   trên EmployeeProfiles (index gắn với PK đổi tên cùng PK) và bổ sung đúng các
+   dòng AddShiftManagement, AddEmployeeProfiles còn thiếu. Cả hai thao tác cùng
+   nằm trong một transaction. Không có DML trên bảng nghiệp vụ.
+
+3. Xác minh baseline bằng các câu SELECT dưới đây. Kỳ vọng ba dòng lịch sử nền
+   phiên bản 9.0.2, PK và index PK_EmployeeProfiles, FK
+   FK_EmployeeProfiles_Users_UserId truy chiếu dbo.Users.Id. FK phải enabled,
+   trusted, hành động DELETE và UPDATE đều là NO_ACTION. Có thể chạy lại
+   ReconcileMigrationHistory.sql trước AddNotifications để kiểm tra no-op.
+
+4. Sau khi baseline đã khớp, tạo và xác minh full backup mới. Khi Phase 1.4
+   được duyệt, chạy AddNotifications.sql rồi xác minh Notification schema bằng
+   lệnh SELECT của Phase 1 ở trên. Giữ Notifications__Enabled ở trạng thái tắt
+   cho tới khi Phase 1.5 được duyệt.
+
+5. Nếu reconciliation lỗi trước commit, giữ nguyên trạng thái hiện tại, lưu
+   mã lỗi và kiểm tra lại metadata/lịch sử sau rollback. Nếu mất kết nối hoặc
+   chưa rõ commit đã xong, kiểm tra kết quả qua query mới trước khi chạy lại.
+   Rollback transaction chỉ có tác dụng trước commit. Sau commit, giữ backend
+   tạm dừng nếu cần hoàn tác và để DBA xác minh bản backup, điểm khôi phục và
+   dữ liệu phát sinh sau backup. Restore hoặc ghi đè cần phê duyệt riêng.
+   Tránh xóa dòng migration hoặc đổi tên thủ công để xử lý lỗi.
+
+LỆNH XÁC MINH BASELINE CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SELECT SAU
+
+SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
+
+SELECT MigrationId, ProductVersion
+FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
+
+SELECT pk.name AS PrimaryKey, i.name AS IndexName, i.type_desc, i.is_unique,
+       c.name AS KeyColumn, ic.key_ordinal, ic.is_descending_key
+FROM sys.key_constraints AS pk
+JOIN sys.indexes AS i ON i.object_id = pk.parent_object_id AND i.index_id = pk.unique_index_id
+JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+WHERE pk.parent_object_id = OBJECT_ID(N'dbo.EmployeeProfiles', N'U')
+  AND pk.type = N'PK' AND ic.key_ordinal > 0
+ORDER BY ic.key_ordinal;
+
+SELECT f.name AS ForeignKey, c.name AS SourceColumn,
+       OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
+       OBJECT_NAME(f.referenced_object_id) AS TargetTable, rc.name AS TargetColumn,
+       f.delete_referential_action_desc, f.update_referential_action_desc,
+       f.is_disabled, f.is_not_trusted
+FROM sys.foreign_keys AS f
+JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
+JOIN sys.columns AS c ON c.object_id = fc.parent_object_id AND c.column_id = fc.parent_column_id
+JOIN sys.columns AS rc ON rc.object_id = fc.referenced_object_id AND rc.column_id = fc.referenced_column_id
+WHERE f.parent_object_id = OBJECT_ID(N'dbo.EmployeeProfiles', N'U')
+ORDER BY f.name, fc.constraint_column_id;
+*/
+
+/*
+PHASE 1.5 — KÍCH HOẠT VÀ KIỂM THỬ NOTIFICATION TRÊN DEVELOPMENT
+
+Thực hiện theo thứ tự Backup → Audit → Reconciliation nếu cần → AddNotifications
+→ Verify → Enable Notification → Restart Backend → Integration Testing.
+
+1. Trước khi bật, xác minh đủ bốn dòng migration 9.0.2 và dbo.Notifications:
+   15 cột, PK_Notifications, FK_Notifications_Users_UserId, hai CHECK constraints
+   và hai index nghiệp vụ. Dùng các câu SELECT xác minh schema ở trên.
+   Notification nhận UserId từ ShiftAssignment.EmployeeId, trỏ tới Users.Id.
+   EmployeeProfiles không phải điều kiện để nhận và đọc thông báo.
+
+2. Sau khi pull và xác minh database, mở PowerShell riêng cho backend Development.
+   Kiểm tra connection string và chứng chỉ HTTPS localhost rồi khởi động:
+
+   dotnet run --project src/Backend/HRShiftManagement.API --launch-profile https
+
+   Profile https chọn Development. appsettings.Development.json được theo dõi
+   trong Git và mặc định bật Notification. appsettings.json mặc định tắt.
+   Không cần đặt Notification trong User Secrets hoặc biến môi trường để bật.
+   Cấu hình JWT và kết nối database của từng máy vẫn theo quy trình hiện có.
+   Nếu kết quả khác mặc định, kiểm tra User Secrets (Notifications:Enabled),
+   biến môi trường (Notifications__Enabled) và tham số dòng lệnh. Các nguồn
+   này có thể ghi đè JSON. launchSettings.json hiện chỉ chọn môi trường.
+
+   Kiểm tra log startup, Swagger và đích database. Với JWT của Employee đã được
+   phép dùng, GET /api/notifications trả 200 khi flag có hiệu lực. API này trả
+   503 khi flag tắt và JWT hợp lệ. Thiếu JWT hoặc JWT không hợp lệ vẫn trả 401.
+   Khi chỉ được phép đọc Development, dùng dữ liệu và JWT riêng ở database QA
+   để kiểm chứng các thao tác ghi.
+
+3. Kiểm thử các API Notification:
+   - GET /api/notifications?page=1&pageSize=20
+   - GET /api/notifications/unread-count
+   - PATCH /api/notifications/{id}/read
+   - PATCH /api/notifications/read-all
+   Dùng Admin hoặc Manager phân ca trên QA. Kiểm tra một thông báo đúng UserId,
+   ngày và giờ ca. Sửa tên/giờ mẫu ca hoặc gỡ và phân lịch mới để kiểm tra thông
+   báo thay đổi. Xác minh người khác không đọc hoặc đánh dấu được mục của chủ sở
+   hữu, đánh dấu lặp giữ ReadAt và cập nhật không đổi không tạo mục mới.
+   Ở Angular, kiểm tra chuông cập nhật định kỳ mỗi 60 giây, danh sách có nút
+   Làm mới, đánh dấu đã đọc, đăng xuất/đăng nhập lại và các trạng thái tải,
+   trống, lỗi. Kiểm tra HTTP status và browser console trong môi trường QA.
+
+4. Nếu có lỗi runtime nghiêm trọng, dừng tiến trình backend Development, đặt
+   $env:Notifications__Enabled = 'false' trong PowerShell chạy backend rồi khởi
+   động lại và xác minh Swagger. Kiểm tra nhánh 503 khi flag tắt bằng JWT hợp lệ
+   trên backend QA kết nối database QA.
+   Để quay về mặc định Development, bỏ override tạm thời bằng
+   Remove-Item Env:Notifications__Enabled -ErrorAction SilentlyContinue
+   và khởi động lại backend. Kiểm tra cả các override cục bộ khác nếu còn.
+   Giữ schema và migration history. Báo lỗi kèm log đã loại bỏ thông tin nhạy cảm.
+*/
 
 

@@ -503,3 +503,5 @@ $RECYCLE.BIN/
 **/.env.*
 !**/.env.example
 **/appsettings.Development.json
+# Shared Development defaults for the API. Keep secrets in local providers.
+!/src/Backend/HRShiftManagement.API/appsettings.Development.json
