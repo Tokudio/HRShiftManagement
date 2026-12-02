@@ -84,6 +84,7 @@ describe('Thông báo của nhân viên', () => {
     await vi.waitFor(() => http.expectOne(`${apiUrl}/unread-count`).flush({ count: 2 }));
     fixture.detectChanges();
     expect(view.querySelector('.badge')?.textContent).toContain('2');
+    expect(view.querySelector('.unread-total')?.textContent).toContain('2 chưa đọc');
 
     view.querySelector<HTMLButtonElement>('.notification button')?.click();
     fixture.detectChanges();
@@ -94,6 +95,7 @@ describe('Thông báo của nhân viên', () => {
     fixture.detectChanges();
     expect(view.querySelectorAll('.unread')).toHaveLength(1);
     expect(view.querySelector('.badge')?.textContent).toContain('1');
+    expect(view.querySelector('.unread-total')?.textContent).toContain('1 chưa đọc');
 
     view.querySelector<HTMLButtonElement>('.toolbar button:last-child')?.click();
     http.expectOne({ method: 'PATCH', url: `${apiUrl}/read-all` })
@@ -102,6 +104,7 @@ describe('Thông báo của nhân viên', () => {
     fixture.detectChanges();
     expect(view.querySelectorAll('.unread')).toHaveLength(0);
     expect(view.querySelector('.badge')).toBeNull();
+    expect(view.querySelector('.unread-total')?.textContent).toContain('0 chưa đọc');
   });
 
   it('giữ trạng thái chưa đọc nếu request đánh dấu thất bại', () => {

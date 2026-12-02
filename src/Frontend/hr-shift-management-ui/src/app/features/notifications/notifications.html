@@ -1,36 +1,57 @@
-<section class="notifications" aria-label="Thông báo của tôi" [attr.aria-busy]="loading() || saving()">
-  @if (!loading() && !loadError()) {
-    <div class="toolbar">
-      <button type="button" [disabled]="saving()" (click)="load(1)">Làm mới</button>
-      @if (result().items.length) {
-        <button type="button" [disabled]="saving()" (click)="markRead()">Đánh dấu tất cả đã đọc</button>
+<section class="employee-page notifications" aria-labelledby="notification-title" [attr.aria-busy]="loading() || saving()">
+  <header class="page-header">
+    <div>
+      <h1 id="notification-title">Thông báo</h1>
+      <p>Theo dõi các phân công mới và thay đổi trong lịch làm việc.</p>
+    </div>
+    @if (!loading() && !loadError()) {
+      <div class="toolbar">
+        <button type="button" [disabled]="saving()" (click)="refresh()">
+          <app-workspace-icon name="sync" /> Làm mới
+        </button>
+        @if (result().items.length || unreadCount()) {
+          <button type="button" class="primary" [disabled]="saving()" (click)="markRead()">Đánh dấu tất cả đã đọc</button>
+        }
+      </div>
+    }
+  </header>
+
+  <section class="card notification-card" aria-labelledby="notification-list-title">
+    <div class="section-heading">
+      <h2 id="notification-list-title">Thông báo của tôi</h2>
+      @if (unreadCount() !== null) {
+        <span class="status unread-total" aria-live="polite">{{ unreadCount() }} chưa đọc</span>
       }
     </div>
-  }
-
   @if (loading()) {
     <p class="state" role="status">Đang tải thông báo…</p>
   } @else if (loadError()) {
     <div class="state">
-      <p role="alert">{{ loadError() }}</p>
+      <p class="error" role="alert">{{ loadError() }}</p>
       <button type="button" (click)="retry()">Thử lại</button>
     </div>
   } @else if (!result().items.length) {
-    <p class="state" role="status">Bạn chưa có thông báo.</p>
+    <div class="state empty" role="status">
+      <app-workspace-icon name="bell" />
+      <strong>Bạn chưa có thông báo.</strong>
+      <p>Các phân công mới và thay đổi lịch sẽ xuất hiện ở đây.</p>
+    </div>
   } @else {
     @if (actionError()) {
-      <p class="state error" role="alert">{{ actionError() }}</p>
+      <p class="notice error" role="alert">{{ actionError() }}</p>
     }
 
     <ul class="list">
       @for (item of result().items; track item.id) {
         <li class="notification" [class.unread]="!item.isRead">
+          @let icon = iconFor(item);
+          <span class="event-icon" [attr.data-kind]="icon"><app-workspace-icon [name]="icon" /></span>
           <div class="details">
             <h3>{{ item.title }}</h3>
             <p>{{ item.message }}</p>
             <div class="metadata">
-              <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
-              <span>{{ item.isRead ? 'Đã đọc' : 'Chưa đọc' }}</span>
+              <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time>
+              <span class="status" [class.pending]="!item.isRead">{{ item.isRead ? 'Đã đọc' : 'Chưa đọc' }}</span>
             </div>
           </div>
           @if (!item.isRead) {
@@ -52,4 +73,5 @@
       </nav>
     }
   }
+  </section>
 </section>

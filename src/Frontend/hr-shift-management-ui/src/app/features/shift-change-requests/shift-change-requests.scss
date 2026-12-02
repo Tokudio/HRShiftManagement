@@ -1,18 +1,28 @@
-.week-controls, .week-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
-.week-controls { margin-top: 16px; }
-.week-range { align-self: center; }
-select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid #cbd3e1;
-  border-radius: 7px;
-  padding: 8px 12px;
-  background: #fff;
-  font: inherit;
-  color: inherit;
+﻿:host { display: block; min-width: 0; }
+.shift-change-page { --ew-table-min: 49rem; }
+.week-controls {
+  margin-top: var(--ew-s4);
+  padding: var(--ew-s3);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--ew-s3);
+  flex-wrap: wrap;
+  border-radius: var(--ew-control-radius);
+  background: var(--ew-bg);
 }
-.selected-shift { display: grid; gap: 4px; overflow-wrap: anywhere; }
-.removed-assignment { margin-top: 4px; font-size: .8rem; }
-table { min-width: 870px; }
-th, td { overflow-wrap: anywhere; }
+.week-actions { display: flex; align-items: center; gap: var(--ew-s2); max-width: 100%; }
+.week-range { min-width: 0; font-size: .875rem; font-weight: 700; text-align: center; }
+.date-jump { width: min(100%, 10.5rem); }
+.field-hint, .removed-assignment { font-size: .8125rem; }
+.selected-shift-window {
+  padding: var(--ew-s2) var(--ew-s3);
+  border-radius: var(--ew-control-radius);
+  background: var(--ew-bg);
+  font-size: .8125rem;
+  dd { font-weight: 650; }
+  time { white-space: nowrap; }
+}
+.removed-assignment { margin-top: var(--ew-s1); }
+.shift-interval time { display: block; }
+.shift-interval time + time { color: var(--ew-muted); }

@@ -11,10 +11,20 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     </nav>
   `,
   styles: `
-    nav { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid #e0e6ef; }
-    a { padding: 10px 12px; color: #526178; text-decoration: none; font-weight: 600; }
-    a:hover { color: #4438b5; }
-    a.active { color: #4438b5; box-shadow: inset 0 -2px #4438b5; }
+    nav { display: flex; flex-wrap: wrap; gap: .375rem; border-bottom: 1px solid var(--ew-border); }
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--ew-control, 2.75rem);
+      padding-inline: 1rem;
+      border-bottom: 2px solid transparent;
+      color: var(--ew-muted, #53627a);
+      text-decoration: none;
+      font-size: .9375rem;
+      font-weight: 650;
+    }
+    a:hover, a.active { color: var(--ew-primary-hover, #4338ca); }
+    a.active { border-color: var(--ew-primary, #4f46e5); }
   `,
 })
 export class RequestTabs {}

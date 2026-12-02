@@ -1,102 +1,26 @@
-:host { display: block; }
-
-.attendance {
-  display: grid;
-  gap: 16px;
-  max-width: 1180px;
-  color: #1e293b;
+﻿:host { display: block; min-width: 0; }
+.attendance { --ew-table-min: 52rem; }
+.today-label { display: inline-flex; align-items: center; gap: var(--ew-s2); color: var(--ew-muted); font-size: .875rem; }
+.current-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ew-s4); }
+.current-section > :not(.current-grid) { margin-bottom: var(--ew-s3); }
+.shift-card, .summary { display: grid; align-content: start; gap: var(--ew-s3); }
+.shift-card :is(.state, select) { margin-top: 0; }
+.shift-name { font-size: 1.125rem; font-weight: 700; }
+.shift-details, .summary-details { display: grid; gap: var(--ew-s3); }
+.summary-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  > div { padding: var(--ew-s3); border-radius: var(--ew-control-radius); background: var(--ew-bg); }
+  > div:last-child { grid-column: 1 / -1; }
 }
-
-.page-header, .header-actions, .summary-title, .actions, .pagination {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+dt { font-size: .8125rem; }
+dd { font-weight: 650; }
+.summary-title, .actions { display: flex; align-items: center; gap: var(--ew-s2); flex-wrap: wrap; }
+.summary-title { justify-content: space-between; }
+.actions { margin-top: var(--ew-s1); }
+.action-note { font-size: .8125rem; }
+@media (max-width: 1050px) {
+  .current-grid { grid-template-columns: minmax(0, 1fr); }
 }
-
-.page-header, .summary-title { justify-content: space-between; }
-
-.page-header p, .header-actions span, .state, dt, label, .pagination span { color: #526178; }
-
-h1, h2, h3, p, dl, dd { margin: 0; }
-h1 { font-size: 1.65rem; }
-h2 { font-size: 1.15rem; }
-h3 { font-size: 1rem; }
-.page-header p { margin-top: 4px; }
-
-.card {
-  min-width: 0;
-  padding: 16px;
-  background: #fff;
-  border: 1px solid #e0e6ef;
-  border-radius: 10px;
-}
-
-.card > :not(h2) { margin-top: 12px; }
-
-.current-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-}
-
-.current-grid h3, .shift-name { margin-bottom: 8px; }
-.shift-name, dd { font-weight: 600; overflow-wrap: anywhere; }
-.current-grid > div > .state { margin-top: 8px; }
-
-.summary {
-  padding: 12px;
-  background: #f4f6fb;
-  border-radius: 8px;
-}
-
-.summary-title { margin-bottom: 8px; }
-.summary-title h3 { margin: 0; }
-.summary-details, .shift-details { display: grid; gap: 8px; }
-dt, label { font-size: .875rem; }
-dd { margin-top: 3px; }
-
-label { display: block; margin-bottom: 5px; }
-
-select, button {
-  font: inherit;
-  border: 1px solid #cbd3e1;
-  border-radius: 7px;
-  background: #fff;
-  color: #4438b5;
-  padding: 8px 12px;
-}
-
-select { width: 100%; color: inherit; margin-bottom: 10px; }
-button { cursor: pointer; font-weight: 600; }
-button:not(:disabled):hover { background: #eef1ff; }
-.primary:not(:disabled) { color: #fff; background: #4438b5; border-color: #4438b5; }
-.primary:not(:disabled):hover { background: #372b99; }
-button:disabled { color: #536178; background: #f1f4f8; cursor: not-allowed; }
-
-.status {
-  display: inline-block;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #e9eef6;
-  color: #35455f;
-  font-size: .8rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.status--open { background: #fff1cd; color: #794600; }
-.status--closed { background: #dcf5e9; color: #16624a; }
-.error, .success { padding: 8px 12px; border-radius: 6px; }
-.error { background: #fce8e8; color: #8d2020; }
-.success { background: #e6f6ed; color: #146149; }
-
-.table-scroll { overflow: auto; }
-table { width: 100%; min-width: 780px; border-collapse: collapse; font-size: .875rem; }
-th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e0e6ef; }
-th { background: #f4f6fb; color: #3f4f65; }
-.pagination { justify-content: flex-end; }
-
-@media (max-width: 850px) {
-  .current-grid { grid-template-columns: 1fr; }
+@media (max-width: 600px) {
+  .summary-details { grid-template-columns: minmax(0, 1fr); }
 }
