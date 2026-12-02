@@ -22,6 +22,90 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Attendance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("ActualWorkingMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CheckedInAtUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime?>("CheckedOutAtUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<Guid>("OriginalShiftAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ScheduledEndUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime>("ScheduledStartUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<Guid?>("ShiftAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ShiftName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("WorkDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShiftAssignmentId");
+
+                    b.HasIndex("UserId", "CheckedInAtUtc", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.HasIndex(new[] { "OriginalShiftAssignmentId" }, "IX_Attendances_OriginalShiftAssignmentId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "UserId" }, "IX_Attendances_UserId_Open")
+                        .IsUnique()
+                        .HasFilter("[CheckedOutAtUtc] IS NULL");
+
+                    b.ToTable("Attendances", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Attendances_ActualWorkingMinutes", "[ActualWorkingMinutes] IS NULL OR [ActualWorkingMinutes] >= 0");
+
+                            t.HasCheckConstraint("CK_Attendances_CheckOutState", "([CheckedOutAtUtc] IS NULL AND [ActualWorkingMinutes] IS NULL) OR ([CheckedOutAtUtc] IS NOT NULL AND [ActualWorkingMinutes] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Attendances_CheckedOutAt", "[CheckedOutAtUtc] IS NULL OR [CheckedOutAtUtc] >= [CheckedInAtUtc]");
+
+                            t.HasCheckConstraint("CK_Attendances_ScheduledTime", "[ScheduledEndUtc] > [ScheduledStartUtc]");
+
+                            t.HasCheckConstraint("CK_Attendances_ShiftAssignment", "[ShiftAssignmentId] IS NULL OR [ShiftAssignmentId] = [OriginalShiftAssignmentId]");
+                        });
+                });
+
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -363,6 +447,24 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Attendance", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.ShiftAssignment", "ShiftAssignment")
+                        .WithMany()
+                        .HasForeignKey("ShiftAssignmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("ShiftAssignment");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeProfile", b =>

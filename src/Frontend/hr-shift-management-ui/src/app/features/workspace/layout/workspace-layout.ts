@@ -108,7 +108,8 @@ export class WorkspaceLayout {
     },
     {
       label: 'Chấm công',
-      icon: '◷'
+      icon: '◷',
+      path: '/employee/attendance'
     },
     {
       label: 'Nghỉ phép & đổi ca',
@@ -161,6 +162,10 @@ export class WorkspaceLayout {
 
     if (path.includes('/employee/notifications')) {
       return 'Thông báo';
+    }
+
+    if (path.includes('/employee/attendance')) {
+      return 'Chấm công';
     }
 
     if (path.includes('/employees/new')) {

@@ -1,6 +1,7 @@
 -- Tệp tham chiếu lịch sử. Xem hướng dẫn ở cuối file và chỉ chạy script riêng đã được review.
 -- Phase 1 dùng database/Scripts/AddNotifications.sql.
 -- Phase 1.2 dùng database/Scripts/ReconcileMigrationHistory.sql khi baseline cần đồng bộ.
+-- Phase 2.3 chuẩn bị database/Scripts/AddAttendance.sql. Xem hướng dẫn Attendance ở cuối file.
 
 USE HRShiftManagementDb;
 GO
@@ -378,6 +379,116 @@ Thực hiện theo thứ tự Backup → Audit → Reconciliation nếu cần �
    Remove-Item Env:Notifications__Enabled -ErrorAction SilentlyContinue
    và khởi động lại backend. Kiểm tra cả các override cục bộ khác nếu còn.
    Giữ schema và migration history. Báo lỗi kèm log đã loại bỏ thông tin nhạy cảm.
+*/
+
+/*
+PHASE 2.3 — ĐỒNG BỘ DATABASE CHO ATTENDANCE
+
+Migration nền cuối: 20261201064335_AddNotifications.
+Migration đích: 20261201133748_AddAttendance, ProductVersion 9.0.2.
+Script của nhóm: database/Scripts/AddAttendance.sql.
+Chỉ triển khai vào môi trường đã được phê duyệt. Kiểm thử SQL Server live và
+triển khai QA thuộc Phase 2.4.
+
+Quy trình: Backup → Audit → Hoàn thành các migration nền nếu cần →
+AddAttendance → Verify Schema → Restart Backend → Kiểm thử Attendance.
+
+1. Xác minh instance và database, tạm dừng các tác vụ ghi vào database đích.
+   Dùng cửa sổ query mới và chạy câu SELECT ở cuối phần này để lấy ServerName
+   và DatabaseName. Tạo Full Backup COPY_ONLY, CHECKSUM theo hướng dẫn trước
+   đó. Dùng RESTORE HEADERONLY và RESTORE VERIFYONLY WITH CHECKSUM để xác minh
+   tệp backup trước khi chạy script.
+
+2. Đối chiếu schema và __EFMigrationsHistory trước khi chọn bước tiếp theo.
+   - Chưa có AddNotifications và cả ba migration nền đã khớp: áp dụng
+     AddNotifications theo quy trình Phase 1 sau khi được duyệt, rồi xác minh.
+   - Đủ bốn migration 9.0.2 và schema nền khớp: chạy riêng AddAttendance.sql.
+     Không cần chạy lại ReconcileMigrationHistory.sql hoặc AddNotifications.sql.
+   - Thiếu migration nền trong lịch sử nhưng bảng đã tồn tại: dừng và báo nhóm.
+     Chỉ dùng ReconcileMigrationHistory.sql khi trạng thái thuộc phạm vi đã audit
+     của Phase 1.2 và đã được phê duyệt riêng.
+   - Đã có AddAttendance và đúng schema: AddAttendance.sql xác minh rồi kết thúc
+     mà không tạo thêm bảng hoặc bản ghi lịch sử.
+   - Có schema nhưng thiếu migration, có migration nhưng thiếu bảng, sai phiên
+     bản hoặc có migration ngoài danh sách của script: dừng và lưu thông báo lỗi
+     cùng kết quả truy vấn metadata. Không tự sửa history hoặc ép schema.
+
+3. Khi đích đã được duyệt, mở AddAttendance.sql trong SSMS, chọn database đích
+   và điền @ExpectedInstance, @ExpectedDatabase bằng ServerName và DatabaseName
+   đã xác minh. Giá trị mặc định NULL sẽ khiến script dừng. Chạy toàn bộ file
+   trong cửa sổ query mới, không có transaction đang mở. Tài khoản triển khai
+   cần quyền xem metadata (VIEW DEFINITION) và quyền triển khai migration tại
+   database đích. Chọn một cách áp dụng migration. Quy trình nhóm dùng script
+   SQL đã review, vì vậy không chạy thêm EF database update cho cùng migration.
+
+4. Xác minh đủ năm migration với ProductVersion 9.0.2 và dbo.Attendances có
+   15 cột, PK_Attendances, hai FK enabled/trusted, năm CHECK enabled/trusted
+   và bốn index ngoài PK. FK UserId trỏ dbo.Users.Id và dùng NO_ACTION.
+   FK ShiftAssignmentId trỏ dbo.ShiftAssignments.Id và dùng SET_NULL.
+   OriginalShiftAssignmentId là duy nhất. Index IX_Attendances_UserId_Open
+   là duy nhất với filter CheckedOutAtUtc IS NULL. Index lịch sử có thứ tự
+   UserId ASC, CheckedInAtUtc DESC, Id DESC.
+   Nếu lỗi trước commit, đọc lại metadata và lịch sử để xác minh rollback.
+   Nếu mất kết nối lúc commit, xác minh bằng kết nối mới trước khi thử lại.
+
+5. Sau khi schema đã khớp, khởi động lại Backend với kết nối Development đã
+   cấu hình cho máy của thành viên và mở Angular. Attendance không cần feature
+   flag hoặc User Secrets riêng. Giữ cấu hình JWT và Notification hiện có.
+   Tại /employee/attendance, có thể xác minh trang tải được và hiển thị trạng
+   thái phù hợp với dữ liệu hiện có. Dùng database QA đã duyệt và tài khoản
+   riêng để kiểm thử các thao tác ghi:
+   - Manager phân một ca đang trong khung thời gian Check-in cho Employee.
+     Đăng nhập Employee, chọn ca nếu có nhiều lựa chọn và kiểm tra nút
+     Check-out bị vô hiệu hóa trước khi Check-in.
+   - Check-in và xác minh trang hiển thị Đã check-in cùng giờ vào từ Backend.
+     Check-out và kiểm tra giờ ra, trạng thái Đã check-out và số phút trọn vẹn.
+     Tải lại trang và kiểm tra phiên đã đóng vẫn xuất hiện trong lịch sử, nút
+     Check-out vẫn bị vô hiệu hóa đối với phiên đó.
+   - Với ca qua đêm, kiểm tra ngày giờ theo Asia/Ho_Chi_Minh, phần (+1 ngày)
+     và kết quả thời lượng sau nửa đêm.
+
+6. Mỗi Employee chỉ có một phiên đang mở. Nếu quên Check-out, phiên cũ tiếp
+   tục xuất hiện ở trang Chấm công và chặn Check-in ca kế tiếp. Employee cần
+   Check-out phiên đang mở trước, kể cả sau giờ kết thúc, sang ngày hôm sau
+   hoặc sau khi phân công đã bị gỡ. Hệ thống không tự đóng phiên.
+
+LỆNH XÁC MINH ATTENDANCE CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SAU
+
+SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
+
+SELECT MigrationId, ProductVersion
+FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
+
+DECLARE @AttendanceTableId int = OBJECT_ID(N'dbo.Attendances', N'U');
+
+SELECT c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType,
+       c.max_length, c.precision, c.scale, c.is_nullable, d.definition AS DefaultDefinition
+FROM sys.columns AS c
+LEFT JOIN sys.default_constraints AS d ON d.object_id = c.default_object_id
+WHERE c.object_id = @AttendanceTableId ORDER BY c.column_id;
+
+SELECT f.name AS ForeignKey, c.name AS SourceColumn,
+       OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
+       OBJECT_NAME(f.referenced_object_id) AS TargetTable, rc.name AS TargetColumn,
+       f.delete_referential_action_desc, f.update_referential_action_desc,
+       f.is_disabled, f.is_not_trusted
+FROM sys.foreign_keys AS f
+JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
+JOIN sys.columns AS c ON c.object_id = fc.parent_object_id AND c.column_id = fc.parent_column_id
+JOIN sys.columns AS rc ON rc.object_id = fc.referenced_object_id AND rc.column_id = fc.referenced_column_id
+WHERE f.parent_object_id = @AttendanceTableId ORDER BY f.name, fc.constraint_column_id;
+
+SELECT i.name AS IndexName, i.is_primary_key, i.is_unique, i.filter_definition,
+       c.name AS KeyColumn, ic.key_ordinal, ic.is_descending_key
+FROM sys.indexes AS i
+JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+WHERE i.object_id = @AttendanceTableId AND ic.key_ordinal > 0
+ORDER BY i.name, ic.key_ordinal;
+
+SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
+FROM sys.check_constraints
+WHERE parent_object_id = @AttendanceTableId ORDER BY name;
 */
 
 

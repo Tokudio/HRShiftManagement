@@ -47,6 +47,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    public DbSet<Attendance> Attendances => Set<Attendance>();
+
 
     // ============================================
     // Cau hinh cac Entity

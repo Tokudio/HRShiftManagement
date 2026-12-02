@@ -272,6 +272,11 @@ export const routes: Routes = [
         path: 'notifications',
         loadComponent: () =>
           import('./features/notifications/notifications').then(m => m.Notifications)
+      },
+      {
+        path: 'attendance',
+        loadComponent: () =>
+          import('./features/attendance/attendance').then(m => m.Attendance)
       }
 
     ]
