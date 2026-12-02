@@ -452,6 +452,84 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("ShiftAssignments", (string)null);
                 });
 
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.ShiftChangeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<Guid>("OriginalShiftAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("ScheduledEndUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime>("ScheduledStartUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<Guid?>("ShiftAssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ShiftName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("WorkDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShiftAssignmentId");
+
+                    b.HasIndex("UserId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.HasIndex(new[] { "OriginalShiftAssignmentId" }, "IX_ShiftChangeRequests_OriginalShiftAssignmentId_Active")
+                        .IsUnique()
+                        .HasFilter("[Status] IN (N'Pending', N'Approved')");
+
+                    b.ToTable("ShiftChangeRequests", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_ShiftChangeRequests_ScheduledTime", "[ScheduledEndUtc] > [ScheduledStartUtc]");
+
+                            t.HasCheckConstraint("CK_ShiftChangeRequests_ShiftAssignment", "[ShiftAssignmentId] IS NULL OR [ShiftAssignmentId] = [OriginalShiftAssignmentId]");
+
+                            t.HasCheckConstraint("CK_ShiftChangeRequests_Status", "([Status] COLLATE Latin1_General_100_BIN2 = N'Pending' AND DATALENGTH([Status]) = 14) OR ([Status] COLLATE Latin1_General_100_BIN2 IN (N'Approved', N'Rejected') AND DATALENGTH([Status]) = 16)");
+                        });
+                });
+
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -587,6 +665,24 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("Employee");
 
                     b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.ShiftChangeRequest", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.ShiftAssignment", "ShiftAssignment")
+                        .WithMany()
+                        .HasForeignKey("ShiftAssignmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("ShiftAssignment");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.Shift", b =>

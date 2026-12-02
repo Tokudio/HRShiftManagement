@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface EmployeeSchedule {
+  shiftAssignmentId: string;
   workDate: string;
   shiftName: string;
   startTime: string;

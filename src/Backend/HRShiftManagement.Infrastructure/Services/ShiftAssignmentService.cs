@@ -157,6 +157,7 @@ public class ShiftAssignmentService : IShiftAssignmentService
             .ThenBy(a => a.Shift.StartTime)
             .Select(a => new EmployeeScheduleResponse
             {
+                ShiftAssignmentId = a.Id,
                 WorkDate = a.WorkDate,
                 ShiftName = a.Shift.Name,
                 StartTime = a.Shift.StartTime,

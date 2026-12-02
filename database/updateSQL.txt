@@ -3,6 +3,7 @@
 -- Phase 1.2 dùng database/Scripts/ReconcileMigrationHistory.sql khi baseline cần đồng bộ.
 -- Phase 2.3 chuẩn bị database/Scripts/AddAttendance.sql. Xem hướng dẫn Attendance ở cuối file.
 -- Phase 3.3 chuẩn bị database/Scripts/AddLeaveRequests.sql. Xem mục Leave Request ở cuối file.
+-- Phase 4.3 chuẩn bị database/Scripts/AddShiftChangeRequests.sql. Xem mục Đổi ca ở cuối file.
 
 USE HRShiftManagementDb;
 GO
@@ -634,6 +635,168 @@ ORDER BY i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id;
 SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
 FROM sys.check_constraints
 WHERE parent_object_id = @LeaveRequestTableId ORDER BY name;
+*/
+
+/*
+PHASE 4.4 — ĐỒNG BỘ DATABASE DEVELOPMENT CHO YÊU CẦU ĐỔI CA
+
+Script của nhóm là database/Scripts/AddShiftChangeRequests.sql.
+Migration nền cuối là 20261202021603_AddLeaveRequests.
+Migration đích là 20261202090215_AddShiftChangeRequests, ProductVersion 9.0.2.
+Quy trình nhóm dùng database Development của từng thành viên. Pull code,
+backup Development, audit, áp dụng các SQL script còn thiếu theo thứ tự,
+xác minh schema, khởi động lại backend và Angular, rồi kiểm thử chức năng.
+
+1. Pull code. Mở cửa sổ truy vấn mới trên instance và database đã duyệt.
+   Xác minh ServerName và DatabaseName bằng truy vấn cuối mục này. Tạm dừng
+   backend và tác vụ ghi trên database đích. Tạo Full Backup COPY_ONLY và
+   CHECKSUM vào file mới đã duyệt. Kiểm tra RESTORE HEADERONLY và RESTORE
+   VERIFYONLY WITH CHECKSUM, rồi đối chiếu tên database và ghi lại kết quả.
+   Dừng nếu chưa xác minh được backup.
+
+2. Audit migration history và schema trước khi cập nhật. Sáu migration nền
+   dưới đây đều có ProductVersion 9.0.2.
+
+   - 20261102064120_InitialAuthentication
+   - 20261107083846_AddShiftManagement
+   - 20261117041914_AddEmployeeProfiles
+   - 20261201064335_AddNotifications
+   - 20261201133748_AddAttendance
+   - 20261202021603_AddLeaveRequests
+
+   Xử lý theo trạng thái thực tế của database.
+
+   - Thiếu ba migration đầu: đối chiếu mục baseline và reconciliation ở trên.
+     Database mới hoặc thiếu schema cần quy trình baseline được duyệt riêng.
+     Chỉ xem xét reconciliation khi schema nền đã được xác minh và còn lệch
+     đúng phạm vi tên constraint và history được duyệt.
+   - Thiếu AddNotifications và ba migration đầu đã khớp: dùng script
+     AddNotifications.sql đã duyệt và hậu kiểm.
+   - Thiếu AddAttendance và bốn migration đầu đã khớp: dùng AddAttendance.sql
+     đã duyệt và hậu kiểm.
+   - Thiếu AddLeaveRequests và năm migration đầu đã khớp: dùng
+     AddLeaveRequests.sql đã duyệt và hậu kiểm.
+   - Đủ sáu migration nền, schema khớp và chưa có bảng mới: dùng
+     AddShiftChangeRequests.sql.
+   - Đã có migration đích và schema tương ứng: script đi qua nhánh xác minh.
+   - Có schema hoặc history lệch, ProductVersion sai, migration lạ hoặc trùng
+     tên đối tượng: dừng và audit. Giữ nguyên bảng, dữ liệu và history.
+
+   Mỗi migration chỉ dùng một phương thức triển khai đã duyệt. Với quy trình
+   này dùng SQL script và xác minh lần lượt từng baseline trước khi đi tiếp.
+
+3. Mở AddShiftChangeRequests.sql trong SSMS, chọn lại database đích rồi điền
+   @ExpectedInstance và @ExpectedDatabase theo kết quả đã xác minh. Tài khoản
+   triển khai cần VIEW DEFINITION cùng quyền DDL và quyền ghi migration history
+   phù hợp. Chạy toàn bộ file một lần và lưu kết quả. Nếu script báo lỗi hoặc
+   mất phản hồi, kiểm tra schema và history bằng kết nối mới trước khi chạy lại.
+
+4. Xác minh đủ bảy migration 9.0.2. dbo.ShiftChangeRequests có 14 cột,
+   một PK, hai FK enabled/trusted, ba CHECK enabled/trusted và ba index ngoài
+   PK. Status mặc định Pending. ShiftAssignmentId có thể NULL và FK dùng
+   SET NULL. OriginalShiftAssignmentId giữ ID gốc. Unique index trên ID gốc
+   áp dụng cho cả Pending và Approved. History dùng UserId tăng dần, còn
+   CreatedAt và Id giảm dần.
+
+5. Khởi động lại backend và chạy Angular theo cấu hình dự án. Yêu cầu đổi ca
+   dùng authentication hiện có và tự hoạt động khi schema sẵn sàng. Thành viên
+   dùng User Secrets hiện có của dự án nếu cần chạy backend. Không có feature
+   flag hoặc User Secrets riêng cho đổi ca. Giữ cấu hình Notification hiện có.
+   Đăng nhập Employee, mở Nghỉ phép & đổi ca, vào tab Đổi ca, chọn tuần và ca
+   được phân công chưa bắt đầu, nhập lý do hợp lệ và chỉ gửi nếu muốn tạo yêu
+   cầu thật. Kiểm tra POST trả 201, form được đặt lại và yêu cầu Chờ duyệt
+   còn xuất hiện trong lịch sử sau khi tải lại trang. Trong Chrome Network,
+   kiểm tra GET /api/my-schedule, GET /api/leave-requests/me và
+   GET /api/shift-change-requests/me trả 200 với phiên Employee.
+
+KỊCH BẢN QA HOÃN TRONG PHASE 4.4
+
+Các bước dưới đây chỉ áp dụng nếu một đợt QA riêng được phê duyệt.
+Quy trình cập nhật Development ở trên không yêu cầu tạo database QA.
+
+1. Chuẩn bị SQL Server QA cách ly có đúng sáu migration nền. Xác minh chuỗi
+   kết nối của backend QA và mọi đích Angular trước khi đăng nhập, kể cả proxy
+   loopback và URL tuyệt đối. Dùng cổng riêng cho backend và Angular để tránh
+   chuyển tiếp request đến Development tại 7075 hoặc frontend tại 4200.
+2. Chuẩn bị hai Employee hoạt động, một Employee bị khóa, một Manager và một
+   Admin. Tạo ca thường và ca qua đêm, ca tương lai, đang chạy, đã kết thúc,
+   hai phân công cùng tên và phân công của người khác. Tạo fixture Attendance
+   mở và đóng, cùng ShiftChangeRequest Pending, Approved và Rejected.
+3. Xác minh backup QA, triển khai live, kiểm tra DDL, history, dữ liệu và
+   UTC round-trip. Chạy lại script để kiểm tra idempotency. Trên fixture QA
+   riêng, kiểm tra bảng có thiếu history, history có thiếu bảng, schema lệch,
+   migration lạ, sai đích, ProductVersion sai và trùng tên. Tạo lỗi có kiểm
+   soát sau DDL để xác minh rollback cả bảng, index và history.
+4. Kiểm tra DEFAULT Pending, FK, cả ba CHECK, gồm status sai case, rỗng, có
+   dấu cách cuối và ngoài hợp đồng. Cùng ID gốc, Pending/Pending,
+   Pending/Approved và Approved/Approved phải xung đột. Rejected/Rejected,
+   Rejected/Pending và Rejected/Approved được phép ở tầng schema. Kiểm tra lưu
+   nhiều Rejected, gửi lại sau Rejected và ánh xạ đúng index conflict sang
+   HTTP 409. Kiểm tra lỗi database khác đi đúng nhánh xử lý riêng.
+5. Dùng các kết nối SQL Server độc lập và điểm đồng bộ để kiểm tra hai POST
+   cùng phân công, hai phân công khác nhau của cùng Employee, hai Employee,
+   POST đồng thời với gỡ phân công, sửa mẫu ca và Check-in. Xác minh dữ liệu
+   sau từng kết quả. Ghi nhận contention, cancellation, rollback và khả năng
+   nhả khóa. Nếu tái hiện được 1205 hoặc 1222, xác minh HTTP 503.
+6. Dùng TimeProvider kiểm soát được cho Check-in và đổi ca. Nếu Attendance
+   commit trước, POST đổi ca phải từ chối. Nếu yêu cầu hợp lệ commit trước,
+   Check-in vẫn đúng nghiệp vụ khi đến giờ. Nếu POST chờ khóa đến giờ bắt đầu,
+   kiểm tra lại giờ phải từ chối. Ghi rõ tình huống thực sự chạy đồng thời và
+   tình huống chạy tuần tự để kiểm tra business rules. Giữ nguyên đồng hồ hệ
+   điều hành và quy tắc Attendance.
+7. Dùng cùng phân công QA có cả Attendance và ShiftChangeRequest. Manager gỡ
+   phân công. Cả hai FK chuyển NULL, hai ID gốc và snapshot giữ nguyên, lịch sử
+   vẫn đọc được, dữ liệu không có orphan và Notification gỡ ca vẫn hoạt động.
+   Khi sửa mẫu ca đồng thời, snapshot phải khớp trọn vẹn một phiên bản mẫu.
+8. Kiểm tra API lịch trả shiftAssignmentId thật, JWT, role, Employee bị khóa,
+   ownership, cô lập tài khoản, validation, Pending, history, phân trang,
+   ca qua đêm, 404, 409 và 503. Khi mất phản hồi sau commit, kiểm tra lịch sử
+   và database trước khi thử gửi lại.
+9. Kiểm tra live trên Chrome Desktop và Mobile, chọn đúng tuần/phân công,
+   cả hai tab Nghỉ phép và Đổi ca, sidebar active trên cả hai route. Sau khi
+   triển khai được duyệt trên Development, kiểm tra lại tình huống menu màu
+   xám trong runtime Development. Sau cùng chạy regression Authentication,
+   Employee Schedule, Shift Management, Shift Assignment, Notification,
+   Attendance và Leave Request.
+
+LỆNH XÁC MINH SHIFT CHANGE REQUEST CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SAU
+
+SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
+
+SELECT MigrationId, ProductVersion
+FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
+
+DECLARE @ShiftChangeRequestTableId int = OBJECT_ID(N'dbo.ShiftChangeRequests', N'U');
+SELECT @ShiftChangeRequestTableId AS ShiftChangeRequestObjectId;
+
+SELECT c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType,
+       c.max_length AS MaxLengthBytes, c.precision, c.scale, c.is_nullable,
+       c.collation_name, d.definition AS DefaultDefinition
+FROM sys.columns AS c
+LEFT JOIN sys.default_constraints AS d ON d.object_id = c.default_object_id
+WHERE c.object_id = @ShiftChangeRequestTableId ORDER BY c.column_id;
+
+SELECT f.name AS ForeignKey, COL_NAME(fc.parent_object_id, fc.parent_column_id) AS SourceColumn,
+       OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
+       OBJECT_NAME(f.referenced_object_id) AS TargetTable,
+       COL_NAME(fc.referenced_object_id, fc.referenced_column_id) AS TargetColumn,
+       f.delete_referential_action_desc, f.update_referential_action_desc,
+       f.is_disabled, f.is_not_trusted
+FROM sys.foreign_keys AS f
+JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
+WHERE f.parent_object_id = @ShiftChangeRequestTableId ORDER BY f.name, fc.constraint_column_id;
+
+SELECT i.name AS IndexName, i.is_primary_key, i.is_unique, i.filter_definition,
+       COL_NAME(ic.object_id, ic.column_id) AS ColumnName, ic.key_ordinal,
+       ic.is_descending_key, ic.is_included_column
+FROM sys.indexes AS i
+JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+WHERE i.object_id = @ShiftChangeRequestTableId
+ORDER BY i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id;
+
+SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
+FROM sys.check_constraints
+WHERE parent_object_id = @ShiftChangeRequestTableId ORDER BY name;
 */
 
 

@@ -13,9 +13,6 @@ namespace HRShiftManagement.Infrastructure.Services;
 
 public sealed class AttendanceService(ApplicationDbContext db, TimeProvider timeProvider) : IAttendanceService
 {
-    private static readonly TimeZoneInfo ScheduleTimeZone =
-        TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
-
     public async Task<AttendanceResponse> CheckInAsync(Guid userId, Guid shiftAssignmentId, CancellationToken ct)
     {
         try
@@ -52,11 +49,11 @@ public sealed class AttendanceService(ApplicationDbContext db, TimeProvider time
             throw OpenAttendanceExists();
 
         var now = timeProvider.GetUtcNow();
-        var today = GetLocalDate(now);
+        var today = ShiftScheduleTime.GetLocalDate(now);
         if (assignment.WorkDate > today || assignment.WorkDate.DayNumber < today.DayNumber - 1)
             throw OutsideCheckInWindow();
 
-        var (startUtc, endUtc) = GetScheduledWindow(assignment);
+        var (startUtc, endUtc) = ShiftScheduleTime.GetScheduledWindow(assignment);
         if (now.UtcDateTime < startUtc || now.UtcDateTime >= endUtc)
             throw OutsideCheckInWindow();
 
@@ -149,7 +146,7 @@ public sealed class AttendanceService(ApplicationDbContext db, TimeProvider time
         if (open is null)
         {
             var now = timeProvider.GetUtcNow();
-            var today = GetLocalDate(now);
+            var today = ShiftScheduleTime.GetLocalDate(now);
             var yesterday = today.AddDays(-1);
             var assignments = await GetAssignments(userId)
                 .Where(item => item.WorkDate == today ||
@@ -162,7 +159,7 @@ public sealed class AttendanceService(ApplicationDbContext db, TimeProvider time
 
             foreach (var assignment in assignments)
             {
-                var (startUtc, endUtc) = GetScheduledWindow(assignment);
+                var (startUtc, endUtc) = ShiftScheduleTime.GetScheduledWindow(assignment);
                 if (now.UtcDateTime >= startUtc && now.UtcDateTime < endUtc)
                     eligibleShifts.Add(new EligibleAttendanceShift(
                         assignment.Id, assignment.WorkDate, assignment.Shift.Name, AsUtc(startUtc), AsUtc(endUtc)));
@@ -197,18 +194,6 @@ public sealed class AttendanceService(ApplicationDbContext db, TimeProvider time
 
     private IQueryable<ShiftAssignment> GetAssignments(Guid userId) =>
         db.ShiftAssignments.AsNoTracking().Where(item => item.EmployeeId == userId).Include(item => item.Shift);
-
-    private static DateOnly GetLocalDate(DateTimeOffset now) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, ScheduleTimeZone).DateTime);
-
-    private static (DateTime StartUtc, DateTime EndUtc) GetScheduledWindow(ShiftAssignment assignment)
-    {
-        var shift = assignment.Shift;
-        var endDate = shift.EndTime < shift.StartTime ? assignment.WorkDate.AddDays(1) : assignment.WorkDate;
-        return (
-            TimeZoneInfo.ConvertTimeToUtc(assignment.WorkDate.ToDateTime(shift.StartTime), ScheduleTimeZone),
-            TimeZoneInfo.ConvertTimeToUtc(endDate.ToDateTime(shift.EndTime), ScheduleTimeZone));
-    }
 
     private static AttendanceResponse ToResponse(Attendance attendance) => new(
         attendance.Id,

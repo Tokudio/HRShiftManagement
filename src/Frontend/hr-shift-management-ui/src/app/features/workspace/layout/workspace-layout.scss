@@ -63,7 +63,7 @@
     background: #293c79;
   }
 
-  &.active {
+  &.active, &.related-active {
     background: #4438b5;
     color: white;
     font-weight: 600;
