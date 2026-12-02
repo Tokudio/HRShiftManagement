@@ -4,6 +4,7 @@ using HRShiftManagement.Infrastructure.Persistence.Context;
 using HRShiftManagement.Infrastructure.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 
 namespace HRShiftManagement.Infrastructure.Tests.Fixtures;
@@ -14,13 +15,14 @@ public sealed class TestDatabaseFixture : IAsyncDisposable
 
     public ApplicationDbContext Context { get; }
 
-    public TestDatabaseFixture()
+    public TestDatabaseFixture(params IInterceptor[] interceptors)
     {
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
+            .AddInterceptors(interceptors)
             .Options;
 
         Context = new ApplicationDbContext(options);

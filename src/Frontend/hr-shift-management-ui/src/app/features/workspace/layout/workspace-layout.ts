@@ -17,6 +17,7 @@ interface WorkmateLink {
   label: string;
   icon: string;
   path?: string;
+  relatedPath?: string;
 }
 
 @Component({
@@ -114,7 +115,8 @@ export class WorkspaceLayout {
     {
       label: 'Nghỉ phép & đổi ca',
       icon: '▣',
-      path: '/employee/leave-requests'
+      path: '/employee/leave-requests',
+      relatedPath: '/employee/shift-change-requests'
     },
     {
       label: 'Thông báo',
@@ -154,6 +156,10 @@ export class WorkspaceLayout {
       : this.employeeLinks;
   }
 
+  isRelatedPathActive(item: WorkmateLink): boolean {
+    return !!item.relatedPath && this.router.isActive(item.relatedPath, false);
+  }
+
   // ============================================
   // TIEU DE TRANG
   // ============================================
@@ -169,7 +175,7 @@ export class WorkspaceLayout {
       return 'Chấm công';
     }
 
-    if (path.includes('/employee/leave-requests')) {
+    if (path.includes('/employee/leave-requests') || path.includes('/employee/shift-change-requests')) {
       return 'Nghỉ phép & đổi ca';
     }
 

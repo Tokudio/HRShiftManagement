@@ -31,7 +31,7 @@ public sealed class AttendanceSqlServerModelTests
             "([CheckedOutAtUtc] IS NOT NULL AND [ActualWorkingMinutes] IS NOT NULL)", ddl);
         Assert.Contains("([ShiftAssignmentId] IS NULL OR [ShiftAssignmentId] = [OriginalShiftAssignmentId])", ddl);
         Assert.Contains("20261201133748_AddAttendance", db.Database.GetMigrations());
-        // Snapshot hiện đã bao gồm LeaveRequests. Mọi thay đổi model sau migration đều phải được phát hiện.
+        // Phát hiện mọi thay đổi model sau khi đã đưa ShiftChangeRequests vào snapshot.
         Assert.False(db.Database.HasPendingModelChanges());
     }
 }

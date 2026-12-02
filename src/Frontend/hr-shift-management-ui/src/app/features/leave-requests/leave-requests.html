@@ -1,4 +1,4 @@
-<section class="leave-page" aria-labelledby="leave-title">
+<section class="request-page leave-page" aria-labelledby="leave-title">
   <header class="page-header">
     <div>
       <h1 id="leave-title">Nghỉ phép &amp; đổi ca</h1>
@@ -6,6 +6,7 @@
     </div>
     <button type="button" (click)="refresh()" [disabled]="loading() || saving() || !!accessError()">Làm mới</button>
   </header>
+  <app-request-tabs />
 
   @if (accessError()) {
     <div class="card">

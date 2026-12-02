@@ -36,6 +36,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<ILeaveRequestService, LeaveRequestService>();
+        services.AddScoped<IShiftChangeRequestService, ShiftChangeRequestService>();
         services.AddScoped<ILeaveRequestLock, SqlServerLeaveRequestLock>();
         services.AddScoped<NotificationPublisher>();
         services.AddScoped<IEmployeeProfileService, EmployeeProfileService>();

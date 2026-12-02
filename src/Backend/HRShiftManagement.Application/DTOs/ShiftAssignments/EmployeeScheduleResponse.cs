@@ -8,6 +8,8 @@ namespace HRShiftManagement.Application.DTOs.ShiftAssignments;
 
 public class EmployeeScheduleResponse
 {
+    public Guid ShiftAssignmentId { get; set; }
+
     public DateOnly WorkDate { get; set; }
 
     public string ShiftName { get; set; } = string.Empty;

@@ -282,6 +282,11 @@ export const routes: Routes = [
         path: 'leave-requests',
         loadComponent: () =>
           import('./features/leave-requests/leave-requests').then(m => m.LeaveRequests)
+      },
+      {
+        path: 'shift-change-requests',
+        loadComponent: () =>
+          import('./features/shift-change-requests/shift-change-requests').then(m => m.ShiftChangeRequests)
       }
 
     ]

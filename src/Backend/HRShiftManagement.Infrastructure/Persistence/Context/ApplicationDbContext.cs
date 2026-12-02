@@ -52,6 +52,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
 
+    public DbSet<ShiftChangeRequest> ShiftChangeRequests => Set<ShiftChangeRequest>();
+
 
     // ============================================
     // Cau hinh cac Entity
@@ -68,5 +70,6 @@ public class ApplicationDbContext : DbContext
             type => type != typeof(LeaveRequestConfiguration)
         );
         modelBuilder.ApplyConfiguration(new LeaveRequestConfiguration(Database.IsSqlServer()));
+        ShiftChangeRequestConfiguration.Configure(modelBuilder.Entity<ShiftChangeRequest>(), Database.IsSqlServer());
     }
 }

@@ -1,0 +1,18 @@
+.week-controls, .week-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.week-controls { margin-top: 16px; }
+.week-range { align-self: center; }
+select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd3e1;
+  border-radius: 7px;
+  padding: 8px 12px;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+}
+.selected-shift { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.removed-assignment { margin-top: 4px; font-size: .8rem; }
+table { min-width: 870px; }
+th, td { overflow-wrap: anywhere; }
