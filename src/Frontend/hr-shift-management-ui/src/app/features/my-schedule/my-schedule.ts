@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
@@ -7,7 +6,6 @@ import {
   inject
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { interval, Subscription } from 'rxjs';
 
 import {
@@ -15,21 +13,19 @@ import {
   MyScheduleService
 } from '../../core/services/my-schedule.service';
 
-import { AuthService } from '../../core/services/auth.service';
+import { WorkspaceIcon } from '../../shared/workspace-icon/workspace-icon';
 
 type ViewMode = 'day' | 'week';
 
 @Component({
   selector: 'app-my-schedule',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, WorkspaceIcon],
   templateUrl: './my-schedule.html',
   styleUrl: './my-schedule.scss'
 })
 export class MySchedule implements OnInit, OnDestroy {
   private scheduleService = inject(MyScheduleService);
-  private authService = inject(AuthService);
-  private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
   private refreshSubscription?: Subscription;
@@ -164,8 +160,7 @@ export class MySchedule implements OnInit, OnDestroy {
           this.errorMessage =
             'Bạn không có quyền xem lịch làm việc này.';
         } else {
-          this.errorMessage =
-            error.error?.message || 'Không thể tải lịch làm việc.';
+          this.errorMessage = 'Không thể tải lịch làm việc. Vui lòng thử lại.';
         }
 
         this.cdr.markForCheck();
@@ -182,10 +177,4 @@ export class MySchedule implements OnInit, OnDestroy {
     return value.slice(0, 5);
   }
 
-  logout(): void {
-    this.authService.logout().subscribe({
-      next: () => this.router.navigate(['/login']),
-      error: () => this.router.navigate(['/login'])
-    });
-  }
 }

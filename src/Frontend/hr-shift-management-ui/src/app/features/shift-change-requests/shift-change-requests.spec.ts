@@ -117,8 +117,9 @@ describe('Trang yêu cầu đổi ca', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(component.selectedShift?.shiftAssignmentId).toBe(second);
-    expect(dom().querySelector('.selected-shift')?.textContent).toContain('22:00 · 08/01/2030');
-    expect(dom().querySelector('.selected-shift')?.textContent).toContain('06:00 · 09/01/2030');
+    expect(select.selectedOptions[0]?.textContent).toContain('08/01/2030');
+    expect(dom().querySelector('.selected-shift-window')?.textContent).toContain('22:00 · 08/01/2030');
+    expect(dom().querySelector('.selected-shift-window')?.textContent).toContain('06:00 · 09/01/2030');
   });
 
   it('form chưa chọn ca và thiếu Reason báo lỗi từng trường, không gửi POST', () => {

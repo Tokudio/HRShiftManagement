@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Subject, Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -28,14 +28,27 @@ export class NotificationService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiBaseUrl}/notifications`;
   private readonly changes = new Subject<void>();
+  private readonly unreadCountValue = signal<number | null>(null);
   readonly changes$ = this.changes.asObservable();
+  readonly unreadTotal = this.unreadCountValue.asReadonly();
 
   list(page: number): Observable<NotificationPage> {
     return this.http.get<NotificationPage>(this.url, { params: { page } });
   }
 
   unreadCount(): Observable<{ count: number }> {
-    return this.http.get<{ count: number }>(`${this.url}/unread-count`);
+    return this.http.get<{ count: number }>(`${this.url}/unread-count`).pipe(tap({
+      next: value => this.unreadCountValue.set(value.count),
+      error: () => this.unreadCountValue.set(null),
+    }));
+  }
+
+  resetUnreadTotal(): void {
+    this.unreadCountValue.set(null);
+  }
+
+  refreshUnreadTotal(): void {
+    this.changes.next();
   }
 
   markRead(id: string): Observable<void> {

@@ -1,10 +1,12 @@
-<section class="request-page leave-page" aria-labelledby="leave-title">
+<section class="employee-page request-page leave-page" aria-labelledby="leave-title">
   <header class="page-header">
     <div>
-      <h1 id="leave-title">Nghỉ phép &amp; đổi ca</h1>
-      <p>Gửi và theo dõi các yêu cầu cá nhân.</p>
+      <h1 id="leave-title">Nghỉ phép</h1>
+      <p>Gửi yêu cầu nghỉ phép và theo dõi trạng thái xử lý.</p>
     </div>
-    <button type="button" (click)="refresh()" [disabled]="loading() || saving() || !!accessError()">Làm mới</button>
+    <button type="button" (click)="refresh()" [disabled]="loading() || saving() || !!accessError()">
+      <app-workspace-icon name="sync" /> Làm mới
+    </button>
   </header>
   <app-request-tabs />
 
@@ -14,7 +16,7 @@
       <a routerLink="/login">Về trang đăng nhập</a>
     </div>
   } @else {
-    <section class="card" aria-labelledby="request-title" [attr.aria-busy]="saving()">
+    <section class="card request-form-card" aria-labelledby="request-title" [attr.aria-busy]="saving()">
       <h2 id="request-title">Gửi yêu cầu nghỉ phép</h2>
       <p class="muted time-note">Nhập ngày và giờ theo giờ Việt Nam.</p>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -73,7 +75,7 @@
       </form>
     </section>
 
-    <section class="card" aria-labelledby="history-title" [attr.aria-busy]="loading()">
+    <section class="card request-history-card" aria-labelledby="history-title" [attr.aria-busy]="loading()">
       <h2 id="history-title">Yêu cầu nghỉ phép của tôi</h2>
       @if (loading()) {
         <p class="muted state" role="status">Đang tải danh sách yêu cầu…</p>
@@ -82,7 +84,8 @@
         <button class="retry" type="button" (click)="refresh()" [disabled]="saving()">Tải lại danh sách</button>
       } @else if (history(); as result) {
         @if (result.items.length) {
-          <div class="table-scroll" role="region" aria-label="Bảng yêu cầu nghỉ phép" tabindex="0">
+          <p id="leave-scroll-hint" class="table-scroll-hint">Cuộn ngang để xem các cột còn lại.</p>
+          <div class="table-scroll" role="region" aria-label="Bảng yêu cầu nghỉ phép" aria-describedby="leave-scroll-hint" tabindex="0">
             <table>
               <thead>
                 <tr>
@@ -96,9 +99,9 @@
               <tbody>
                 @for (item of result.items; track item.id) {
                   <tr>
-                    <td>{{ showTime(item.createdAt) }}</td>
-                    <td>{{ showTime(item.startTimeUtc) }}</td>
-                    <td>{{ showTime(item.endTimeUtc) }}</td>
+                    <td><time [attr.datetime]="item.createdAt">{{ showTime(item.createdAt) }}</time></td>
+                    <td><time [attr.datetime]="item.startTimeUtc">{{ showTime(item.startTimeUtc) }}</time></td>
+                    <td><time [attr.datetime]="item.endTimeUtc">{{ showTime(item.endTimeUtc) }}</time></td>
                     <td class="reason-text">{{ item.reason }}</td>
                     <td><span class="status" [class.pending]="item.status === 'Pending'"
                       [class.approved]="item.status === 'Approved'" [class.rejected]="item.status === 'Rejected'">
@@ -110,7 +113,11 @@
             </table>
           </div>
         } @else {
-          <p class="muted state" role="status">{{ result.page === 1 ? 'Bạn chưa có yêu cầu nghỉ phép.' : 'Trang này chưa có yêu cầu.' }}</p>
+          <div class="state empty" role="status">
+            <app-workspace-icon name="requests" />
+            <strong>{{ result.page === 1 ? 'Bạn chưa có yêu cầu nghỉ phép.' : 'Trang này chưa có yêu cầu.' }}</strong>
+            @if (result.page === 1) { <p>Yêu cầu đã gửi và trạng thái xử lý sẽ xuất hiện ở đây.</p> }
+          </div>
         }
         @if (result.page > 1 || result.hasMore) {
           <nav class="pagination" aria-label="Phân trang yêu cầu nghỉ phép">

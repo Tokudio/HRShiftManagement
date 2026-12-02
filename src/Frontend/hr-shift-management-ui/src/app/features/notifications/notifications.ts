@@ -3,11 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
-import { NotificationPage, NotificationService } from '../../core/services/notification.service';
+import { EmployeeNotification, NotificationPage, NotificationService } from '../../core/services/notification.service';
+import { WorkspaceIcon, WorkspaceIconName } from '../../shared/workspace-icon/workspace-icon';
 
 @Component({
   selector: 'app-notifications',
-  imports: [DatePipe],
+  imports: [DatePipe, WorkspaceIcon],
   templateUrl: './notifications.html',
   styleUrl: './notifications.scss',
 })
@@ -21,6 +22,7 @@ export class Notifications {
   readonly saving = signal(false);
   readonly loadError = signal('');
   readonly actionError = signal('');
+  readonly unreadCount = this.notifications.unreadTotal;
 
   constructor() {
     this.load(1);
@@ -46,6 +48,19 @@ export class Notifications {
 
   retry(): void {
     this.load(this.requestedPage);
+  }
+
+  refresh(): void {
+    this.load(1);
+    this.notifications.refreshUnreadTotal();
+  }
+
+  iconFor(item: EmployeeNotification): WorkspaceIconName {
+    if (item.type === 'ShiftAssigned') return 'plus';
+    if (item.type === 'ShiftUpdated') {
+      return item.title === 'Ca làm việc của bạn đã bị gỡ' ? 'remove' : 'update';
+    }
+    return 'bell';
   }
 
   markRead(id?: string): void {

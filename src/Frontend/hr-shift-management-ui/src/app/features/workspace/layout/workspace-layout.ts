@@ -1,15 +1,19 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
   ActivatedRoute,
+  NavigationEnd,
   Router,
   RouterLink,
   RouterLinkActive,
   RouterOutlet
 } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { WorkspaceIcon, WorkspaceIconName } from '../../../shared/workspace-icon/workspace-icon';
 import { NotificationBell } from '../../notifications/notification-bell';
 
 // Cau truc mot muc trong Sidebar
@@ -29,7 +33,8 @@ interface WorkmateLink {
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
-    NotificationBell
+    NotificationBell,
+    WorkspaceIcon
   ],
 
   templateUrl: './workspace-layout.html',
@@ -40,6 +45,10 @@ export class WorkspaceLayout {
   private activatedRoute = inject(ActivatedRoute);
   private router = inject(Router);
   private authService = inject(AuthService);
+  protected readonly activePath = toSignal(this.router.events.pipe(
+    filter(event => event instanceof NavigationEnd),
+    map(event => event.urlAfterRedirects.split(/[?#]/, 1)[0]),
+  ), { initialValue: this.router.url.split(/[?#]/, 1)[0] });
 
   // Xac dinh giao dien Manager hay Employee
   role: 'manager' | 'employee' =
@@ -48,6 +57,7 @@ export class WorkspaceLayout {
       : 'manager';
 
   name = 'Người dùng';
+  mobileNavigationOpen = false;
 
   // ============================================
   // MENU MANAGER
@@ -96,36 +106,36 @@ export class WorkspaceLayout {
   // MENU EMPLOYEE
   // ============================================
 
-  employeeLinks: WorkmateLink[] = [
+  employeeLinks: (Omit<WorkmateLink, 'icon'> & { icon: WorkspaceIconName })[] = [
     {
       label: 'Tổng quan',
-      icon: '▦',
+      icon: 'overview',
       path: '/employee/dashboard'
     },
     {
       label: 'Lịch làm việc',
-      icon: '▤',
+      icon: 'calendar',
       path: '/employee/schedule'
     },
     {
       label: 'Chấm công',
-      icon: '◷',
+      icon: 'clock',
       path: '/employee/attendance'
     },
     {
       label: 'Nghỉ phép & đổi ca',
-      icon: '▣',
+      icon: 'requests',
       path: '/employee/leave-requests',
       relatedPath: '/employee/shift-change-requests'
     },
     {
       label: 'Thông báo',
-      icon: '◉',
+      icon: 'bell',
       path: '/employee/notifications'
     },
     {
       label: 'Đồng bộ lịch cá nhân',
-      icon: '▥'
+      icon: 'sync'
     }
   ];
 
@@ -157,7 +167,35 @@ export class WorkspaceLayout {
   }
 
   isRelatedPathActive(item: WorkmateLink): boolean {
-    return !!item.relatedPath && this.router.isActive(item.relatedPath, false);
+    return item.relatedPath === this.activePath();
+  }
+
+  isEmployeeLinkActive(item: WorkmateLink): boolean {
+    return item.path === this.activePath() || this.isRelatedPathActive(item);
+  }
+
+  toggleNavigation(sidebar: HTMLElement, trigger: HTMLElement): void {
+    if (this.mobileNavigationOpen) {
+      this.closeNavigation(trigger);
+      return;
+    }
+
+    this.mobileNavigationOpen = true;
+    requestAnimationFrame(() => {
+      if (this.mobileNavigationOpen) sidebar.querySelector('a')?.focus();
+    });
+  }
+
+  closeNavigation(focusTarget: HTMLElement): void {
+    if (!this.mobileNavigationOpen) return;
+    this.mobileNavigationOpen = false;
+    focusTarget.focus();
+  }
+
+  skipToContent(event: Event, main: HTMLElement): void {
+    event.preventDefault();
+    this.mobileNavigationOpen = false;
+    main.focus();
   }
 
   // ============================================

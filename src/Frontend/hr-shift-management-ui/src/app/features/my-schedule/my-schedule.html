@@ -1,144 +1,80 @@
-<div class="page">
-
-  <header class="header">
+﻿<section class="employee-page personal-schedule" aria-labelledby="schedule-title">
+  <header class="page-header">
     <div>
-      <h2>HRShiftManagement</h2>
-      <p>Hệ thống quản lý nhân sự và ca làm việc</p>
+      <h1 id="schedule-title">Lịch làm việc</h1>
+      <p>Xem các ca đã được phân công theo ngày hoặc theo tuần.</p>
     </div>
-
-    <button class="logout" (click)="logout()">
-      Đăng xuất
+    <button type="button" (click)="loadSchedule()" [disabled]="loading">
+      <app-workspace-icon name="sync" /> Làm mới lịch
     </button>
   </header>
 
-  <main class="container">
-
-    <div class="title-row">
-      <div>
-        <h1>Lịch làm việc của tôi</h1>
-        <p>Xem những ca làm việc được phân công</p>
+  <section class="card schedule-card" [attr.aria-busy]="loading" aria-labelledby="schedule-period">
+    <div class="toolbar" role="group" aria-label="Bộ lọc lịch làm việc">
+      <div class="view-buttons" role="group" aria-label="Chế độ xem lịch">
+        <button type="button" [attr.aria-pressed]="viewMode === 'day'" (click)="setView('day')">Theo ngày</button>
+        <button type="button" [attr.aria-pressed]="viewMode === 'week'" (click)="setView('week')">Theo tuần</button>
       </div>
 
-      <button class="btn-primary" (click)="loadSchedule()">
-        Làm mới lịch
-      </button>
+      <div class="date-buttons" role="group" aria-label="Chọn khoảng thời gian">
+        <button type="button" aria-label="Khoảng thời gian trước" (click)="navigateDate(-1)">
+          <app-workspace-icon name="left" />
+        </button>
+        <input type="date" aria-label="Ngày trong lịch làm việc" [ngModel]="selectedDate"
+          (ngModelChange)="changeDate($event)" />
+        <button type="button" aria-label="Khoảng thời gian sau" (click)="navigateDate(1)">
+          <app-workspace-icon name="right" />
+        </button>
+        <button type="button" (click)="goToday()">Hôm nay</button>
+      </div>
     </div>
 
-    <section class="toolbar">
-
-      <div class="view-buttons">
-        <button
-          [class.active]="viewMode === 'day'"
-          (click)="setView('day')">
-          Theo ngày
-        </button>
-
-        <button
-          [class.active]="viewMode === 'week'"
-          (click)="setView('week')">
-          Theo tuần
-        </button>
+    <div class="section-heading period-heading">
+      <div>
+        <h2 id="schedule-period">{{ periodLabel }}</h2>
+        @if (lastUpdated && !errorMessage) { <p>Cập nhật lúc {{ lastUpdated }}</p> }
       </div>
+      @if (!loading && !errorMessage) { <span class="status">{{ shifts.length }} ca làm việc</span> }
+    </div>
 
-      <div class="date-buttons">
-        <button (click)="navigateDate(-1)">
-          &#10094;
-        </button>
-
-        <input
-          type="date"
-          [ngModel]="selectedDate"
-          (ngModelChange)="changeDate($event)"
-        />
-
-        <button (click)="navigateDate(1)">
-          &#10095;
-        </button>
-
-        <button (click)="goToday()">
-          Hôm nay
-        </button>
-      </div>
-
-    </section>
-
-    <section class="card">
-
-      <div class="card-title">
-        <div>
-          <h2>{{ periodLabel }}</h2>
-          <p *ngIf="lastUpdated">
-            Cập nhật lúc {{ lastUpdated }}
-          </p>
-        </div>
-
-        <span class="count">
-          {{ shifts.length }} ca làm việc
-        </span>
-      </div>
-
-      <p *ngIf="loading" class="loading">
-        Đang tải lịch làm việc...
-      </p>
-
-      <p *ngIf="errorMessage" class="error">
-        {{ errorMessage }}
-      </p>
-
-      <div
-        class="table-wrap"
-        *ngIf="!loading && !errorMessage && shifts.length > 0">
-
+    @if (loading) {
+      <p class="state" role="status">Đang tải lịch làm việc…</p>
+    } @else if (errorMessage) {
+      <p class="notice error" role="alert">{{ errorMessage }}</p>
+      <button type="button" class="retry" (click)="loadSchedule()">Tải lại lịch</button>
+    } @else if (shifts.length) {
+      <p id="schedule-scroll-hint" class="table-scroll-hint">Cuộn ngang để xem các cột còn lại.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Bảng lịch làm việc" aria-describedby="schedule-scroll-hint">
         <table>
           <thead>
             <tr>
-              <th>Ngày làm việc</th>
-              <th>Tên ca</th>
-              <th>Giờ bắt đầu</th>
-              <th>Giờ kết thúc</th>
+              <th scope="col">Ngày làm việc</th>
+              <th scope="col">Tên ca</th>
+              <th scope="col">Giờ bắt đầu</th>
+              <th scope="col">Giờ kết thúc</th>
             </tr>
           </thead>
-
           <tbody>
-            <tr *ngFor="let shift of shifts">
-              <td>{{ formatDate(shift.workDate) }}</td>
-
-              <td>
-                <span class="shift-name">
-                  {{ shift.shiftName }}
-                </span>
-              </td>
-
-              <td>{{ formatTime(shift.startTime) }}</td>
-              
-              <td>
-                {{ formatTime(shift.endTime) }}
-
-                <span
-                  class="overnight-label"
-                  *ngIf="shift.endTime.slice(0, 5) < shift.startTime.slice(0, 5)">
-                  (+1 ngày)
-                </span>
-              </td>
-
-            </tr>
+            @for (shift of shifts; track shift.shiftAssignmentId) {
+              <tr>
+                <td><time [attr.datetime]="shift.workDate">{{ formatDate(shift.workDate) }}</time></td>
+                <td class="shift-name">{{ shift.shiftName }}</td>
+                <td>{{ formatTime(shift.startTime) }}</td>
+                <td>
+                  {{ formatTime(shift.endTime) }}
+                  @if (formatTime(shift.endTime) < formatTime(shift.startTime)) { <span class="status pending">+1 ngày</span> }
+                </td>
+              </tr>
+            }
           </tbody>
         </table>
-
       </div>
-
-      <div
-        class="empty"
-        *ngIf="!loading && !errorMessage && shifts.length === 0">
-
-        <h3>Chưa có lịch làm việc</h3>
-        <p>
-          Bạn chưa được phân ca trong khoảng thời gian này.
-        </p>
-
+    } @else {
+      <div class="state empty" role="status">
+        <app-workspace-icon name="calendar" />
+        <strong>Chưa có lịch làm việc</strong>
+        <p>Bạn chưa được phân ca trong khoảng thời gian này. Có thể chọn ngày hoặc tuần khác để kiểm tra.</p>
       </div>
-
-    </section>
-
-  </main>
-</div>
+    }
+  </section>
+</section>

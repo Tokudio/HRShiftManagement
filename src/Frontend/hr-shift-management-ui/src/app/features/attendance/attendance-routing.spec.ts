@@ -29,7 +29,7 @@ describe('Route và tài khoản Attendance', () => {
         ]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        { provide: NotificationService, useValue: { changes$: EMPTY, unreadCount: () => of({ count: 0 }) } },
+        { provide: NotificationService, useValue: { changes$: EMPTY, unreadCount: () => of({ count: 0 }), resetUnreadTotal: () => {} } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -76,7 +76,7 @@ describe('Route và tài khoản Attendance', () => {
     harness.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain('Ca riêng của A');
 
-    harness.routeNativeElement?.querySelector<HTMLButtonElement>('.logout-btn')?.click();
+    harness.routeNativeElement?.querySelector<HTMLButtonElement>('button[aria-label="Đăng xuất"]')?.click();
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/login');
     expect(localStorage.getItem('access_token')).toBeNull();

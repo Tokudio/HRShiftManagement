@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Observable, Subject, Subscription, takeUntil, tap } from 'rxjs';
 import { AttendanceHistory, CurrentAttendance } from '../../core/models/attendance.model';
 import { AttendanceService } from '../../core/services/attendance.service';
+import { WorkspaceIcon } from '../../shared/workspace-icon/workspace-icon';
 import {
   formatAttendanceTime,
   formatScheduledHours,
@@ -14,6 +15,7 @@ import {
 
 @Component({
   selector: 'app-attendance',
+  imports: [WorkspaceIcon],
   templateUrl: './attendance.html',
   styleUrl: './attendance.scss',
   host: { '(window:storage)': 'onStorageChange($event)' },

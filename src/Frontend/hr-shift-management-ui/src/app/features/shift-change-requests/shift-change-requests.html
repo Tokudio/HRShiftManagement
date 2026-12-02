@@ -1,8 +1,8 @@
-<section class="request-page shift-change-page" aria-labelledby="shift-change-title">
+<section class="employee-page request-page shift-change-page" aria-labelledby="shift-change-title">
   <header class="page-header">
     <div>
-      <h1 id="shift-change-title">Nghỉ phép &amp; đổi ca</h1>
-      <p>Gửi và theo dõi các yêu cầu cá nhân.</p>
+      <h1 id="shift-change-title">Đổi ca</h1>
+      <p>Chọn ca đã phân công và theo dõi trạng thái yêu cầu đổi ca.</p>
     </div>
   </header>
   <app-request-tabs />
@@ -13,20 +13,24 @@
       <a routerLink="/login">Về trang đăng nhập</a>
     </div>
   } @else {
-    <section class="card" aria-labelledby="shift-change-form-title" [attr.aria-busy]="saving()">
+    <section class="card request-form-card" aria-labelledby="shift-change-form-title" [attr.aria-busy]="saving()">
       <h2 id="shift-change-form-title">Gửi yêu cầu đổi ca</h2>
       <p class="muted time-note">Gửi yêu cầu không tự động thay đổi lịch làm việc hiện tại.</p>
-      <div class="week-controls">
-        <div class="field">
-          <label for="shift-week">Chọn ngày trong tuần làm việc</label>
+      <div class="week-controls" role="group" aria-label="Tuần làm việc" [attr.aria-busy]="scheduleLoading()">
+        <div class="week-actions">
+          <button type="button" aria-label="Tuần trước" [disabled]="saving()" (click)="moveWeek(-1)">
+            <app-workspace-icon name="left" />
+          </button>
+          <p class="week-range" aria-live="polite">{{ showDate(week().from) }} – {{ showDate(week().to) }}</p>
+          <button type="button" aria-label="Tuần sau" [disabled]="saving()" (click)="moveWeek(1)">
+            <app-workspace-icon name="right" />
+          </button>
+        </div>
+        <div class="field date-jump">
+          <label for="shift-week">Đi đến ngày</label>
           <input #weekDate id="shift-week" type="date" [value]="week().from" [disabled]="saving()"
             (change)="chooseWeek(weekDate.value)">
         </div>
-        <div class="week-actions">
-          <button type="button" [disabled]="saving()" (click)="moveWeek(-1)">Tuần trước</button>
-          <button type="button" [disabled]="saving()" (click)="moveWeek(1)">Tuần sau</button>
-        </div>
-        <p class="muted week-range" aria-live="polite">{{ showDate(week().from) }} – {{ showDate(week().to) }}</p>
       </div>
 
       @if (scheduleLoading()) {
@@ -44,23 +48,31 @@
             <label for="shift-assignment">Ca làm việc <span aria-hidden="true">*</span></label>
             <select id="shift-assignment" formControlName="shiftAssignmentId" required
               [attr.aria-invalid]="assignmentError ? 'true' : null"
-              [attr.aria-describedby]="assignmentError ? 'shift-assignment-error' : null">
+              [attr.aria-describedby]="assignmentError ? 'shift-assignment-error shift-assignment-hint' : 'shift-assignment-hint'">
               <option value="">Chọn ca làm việc</option>
               @for (option of schedule(); track option.shiftAssignmentId) {
                 <option [value]="option.shiftAssignmentId" [disabled]="hasStarted(option)">
-                  {{ option.shiftName }} · {{ showTime(option.start.toISOString()) }} – {{ showTime(option.end.toISOString()) }}{{ hasStarted(option) ? ' (Đã bắt đầu)' : '' }}
+                  {{ option.shiftName }} · {{ showDate(option.workDate) }}{{ hasStarted(option) ? ' (Đã bắt đầu)' : '' }}
                 </option>
               }
             </select>
             @if (assignmentError) {
               <p class="field-error" id="shift-assignment-error" role="alert">{{ assignmentError }}</p>
             }
-            @if (selectedShift; as selected) {
-              <p class="selected-shift">
-                <strong>{{ selected.shiftName }}</strong>
-                <span>{{ showTime(selected.start.toISOString()) }} – {{ showTime(selected.end.toISOString()) }} (giờ Việt Nam)</span>
-              </p>
-            }
+            <div id="shift-assignment-hint" aria-live="polite">
+              @if (selectedShift; as selected) {
+                <dl class="selected-shift-window">
+                  <dt>Giờ theo lịch tại Việt Nam</dt>
+                  <dd>
+                    <time [attr.datetime]="selected.start.toISOString()">{{ showTime(selected.start.toISOString()) }}</time>
+                    <span> – </span>
+                    <time [attr.datetime]="selected.end.toISOString()">{{ showTime(selected.end.toISOString()) }}</time>
+                  </dd>
+                </dl>
+              } @else {
+                <p class="muted field-hint">Chọn ca để xem giờ bắt đầu và kết thúc theo giờ Việt Nam.</p>
+              }
+            </div>
           </div>
 
           <div class="field reason-field">
@@ -98,7 +110,7 @@
       </form>
     </section>
 
-    <section class="card" aria-labelledby="shift-change-history" [attr.aria-busy]="historyLoading()">
+    <section class="card request-history-card" aria-labelledby="shift-change-history" [attr.aria-busy]="historyLoading()">
       <h2 id="shift-change-history">Yêu cầu đổi ca của tôi</h2>
       @if (historyLoading()) {
         <p class="muted state" role="status">Đang tải danh sách yêu cầu…</p>
@@ -107,27 +119,30 @@
         <button class="retry" type="button" (click)="retryHistory()" [disabled]="saving()">Tải lại danh sách</button>
       } @else if (history(); as result) {
         @if (result.items.length) {
-          <div class="table-scroll" role="region" aria-label="Bảng yêu cầu đổi ca" tabindex="0">
+          <p id="shift-scroll-hint" class="table-scroll-hint">Cuộn ngang để xem các cột còn lại.</p>
+          <div class="table-scroll" role="region" aria-label="Bảng yêu cầu đổi ca" aria-describedby="shift-scroll-hint" tabindex="0">
             <table>
               <thead>
                 <tr>
                   <th scope="col">Ngày gửi</th><th scope="col">Ca làm việc</th><th scope="col">Ngày làm việc</th>
-                  <th scope="col">Bắt đầu</th><th scope="col">Kết thúc</th><th scope="col">Lý do</th><th scope="col">Trạng thái</th>
+                  <th scope="col">Khoảng thời gian</th><th scope="col">Lý do</th><th scope="col">Trạng thái</th>
                 </tr>
               </thead>
               <tbody>
                 @for (item of result.items; track item.id) {
                   <tr>
-                    <td>{{ showTime(item.createdAt) }}</td>
+                    <td><time [attr.datetime]="item.createdAt">{{ showTime(item.createdAt) }}</time></td>
                     <td>
                       {{ item.shiftName }}
                       @if (item.shiftAssignmentId === null) {
                         <p class="muted removed-assignment">Phân công đã được gỡ</p>
                       }
                     </td>
-                    <td>{{ showDate(item.workDate) }}</td>
-                    <td>{{ showTime(item.scheduledStartUtc) }}</td>
-                    <td>{{ showTime(item.scheduledEndUtc) }}</td>
+                    <td><time [attr.datetime]="item.workDate">{{ showDate(item.workDate) }}</time></td>
+                    <td class="shift-interval">
+                      <time [attr.datetime]="item.scheduledStartUtc">{{ showTime(item.scheduledStartUtc) }}</time>
+                      <time [attr.datetime]="item.scheduledEndUtc">đến {{ showTime(item.scheduledEndUtc) }}</time>
+                    </td>
                     <td class="reason-text">{{ item.reason }}</td>
                     <td><span class="status" [class.pending]="item.status === 'Pending'"
                       [class.approved]="item.status === 'Approved'" [class.rejected]="item.status === 'Rejected'">
@@ -139,7 +154,11 @@
             </table>
           </div>
         } @else {
-          <p class="muted state" role="status">{{ result.page === 1 ? 'Bạn chưa có yêu cầu đổi ca.' : 'Trang này chưa có yêu cầu.' }}</p>
+          <div class="state empty" role="status">
+            <app-workspace-icon name="requests" />
+            <strong>{{ result.page === 1 ? 'Bạn chưa có yêu cầu đổi ca.' : 'Trang này chưa có yêu cầu.' }}</strong>
+            @if (result.page === 1) { <p>Yêu cầu đã gửi và trạng thái xử lý sẽ xuất hiện ở đây.</p> }
+          </div>
         }
         @if (result.page > 1 || result.hasMore) {
           <nav class="pagination" aria-label="Phân trang yêu cầu đổi ca">

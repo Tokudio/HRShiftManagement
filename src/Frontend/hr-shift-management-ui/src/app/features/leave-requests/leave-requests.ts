@@ -7,6 +7,7 @@ import { finalize, Observable, Subject, Subscription, takeUntil, tap } from 'rxj
 import { LeaveRequestPage } from '../../core/models/leave-request.model';
 import { LeaveRequestService } from '../../core/services/leave-request.service';
 import { RequestTabs } from '../../shared/request-tabs/request-tabs';
+import { WorkspaceIcon } from '../../shared/workspace-icon/workspace-icon';
 import { formatLeaveTime, vietnamLocalToUtc } from './leave-request-time';
 
 const reasonLimit = 1000;
@@ -14,9 +15,8 @@ type FormField = 'startTime' | 'endTime' | 'reason';
 
 @Component({
   selector: 'app-leave-requests',
-  imports: [ReactiveFormsModule, RouterLink, RequestTabs],
+  imports: [ReactiveFormsModule, RouterLink, RequestTabs, WorkspaceIcon],
   templateUrl: './leave-requests.html',
-  styleUrl: './leave-requests.scss',
   host: { '(window:storage)': 'onStorageChange($event)' },
 })
 export class LeaveRequests {

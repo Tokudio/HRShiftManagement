@@ -8,6 +8,7 @@ import { CreateShiftChangeRequest, ShiftChangeRequest, ShiftChangeRequestPage } 
 import { MyScheduleService } from '../../core/services/my-schedule.service';
 import { ShiftChangeRequestService } from '../../core/services/shift-change-request.service';
 import { RequestTabs } from '../../shared/request-tabs/request-tabs';
+import { WorkspaceIcon } from '../../shared/workspace-icon/workspace-icon';
 import { formatVietnamTime } from '../../shared/time/vietnam-time';
 import { currentWorkWeek, formatWorkDate, isNonEmptyGuid, scheduleOption, ScheduleOption, workWeek, WorkWeek } from './shift-change-time';
 
@@ -16,9 +17,9 @@ const maxPage = 1_000_000;
 
 @Component({
   selector: 'app-shift-change-requests',
-  imports: [ReactiveFormsModule, RouterLink, RequestTabs],
+  imports: [ReactiveFormsModule, RouterLink, RequestTabs, WorkspaceIcon],
   templateUrl: './shift-change-requests.html',
-  styleUrls: ['../leave-requests/leave-requests.scss', './shift-change-requests.scss'],
+  styleUrl: './shift-change-requests.scss',
   host: { '(window:storage)': 'onStorageChange($event)' },
 })
 export class ShiftChangeRequests {

@@ -31,7 +31,7 @@ describe('Điều hướng Employee Workspace giữa Nghỉ phép và Đổi ca'
         ]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        { provide: NotificationService, useValue: { changes$: EMPTY, unreadCount: () => of({ count: 2 }) } },
+        { provide: NotificationService, useValue: { changes$: EMPTY, unreadCount: () => of({ count: 2 }), resetUnreadTotal: () => {} } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -57,7 +57,7 @@ describe('Điều hướng Employee Workspace giữa Nghỉ phép và Đổi ca'
   it('mở route hiện có, nhấp chuyển hai chiều và giữ sidebar active trên cả hai trang', async () => {
     login();
     const h = await RouterTestingHarness.create(leave);
-    const sidebar = () => h.routeNativeElement?.querySelector('.sidebar-menu a[href="' + leave + '"]');
+    const sidebar = () => h.routeNativeElement?.querySelector('nav[aria-label="Điều hướng nhân viên"] a[href="' + leave + '"]');
     const tab = (url: string) => h.routeNativeElement?.querySelector<HTMLAnchorElement>('app-request-tabs a[href="' + url + '"]');
     const flushLeave = () => http.expectOne(leaveHistory).flush({ items: [], page: 1, hasMore: false });
 
@@ -74,7 +74,9 @@ describe('Điều hướng Employee Workspace giữa Nghỉ phép và Đổi ca'
     h.detectChanges();
     expect(TestBed.inject(Router).url).toBe(shift);
     expect(sidebar()?.classList.contains('related-active')).toBe(true);
+    expect(sidebar()?.getAttribute('aria-current')).toBe('page');
     expect(tab(shift)?.getAttribute('aria-current')).toBe('page');
+    expect(Array.from(h.routeNativeElement?.querySelectorAll('h1') ?? []).map(h1 => h1.textContent)).toEqual(['Đổi ca']);
 
     tab(leave)?.click();
     await h.fixture.whenStable();
@@ -98,5 +100,7 @@ describe('Điều hướng Employee Workspace giữa Nghỉ phép và Đổi ca'
     expect(row).toContain('Ca kiểm thử lịch');
     expect(row).toContain('09:00');
     expect(row).toContain('16:15');
+    expect(Array.from(h.routeNativeElement?.querySelectorAll('h1') ?? []).map(h1 => h1.textContent)).toEqual(['Lịch làm việc']);
+    expect(Array.from(h.routeNativeElement?.querySelectorAll('button') ?? []).filter(button => button.textContent?.trim() === 'Đăng xuất')).toHaveLength(1);
   });
 });

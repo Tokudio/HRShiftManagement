@@ -1,90 +1,144 @@
-<div class="workmate-layout">
+@if (role === 'employee') {
+  <div class="employee-workspace" lang="vi" (keydown.escape)="closeNavigation(menuButton)">
+    <a class="ew-skip" href="#employee-main" (click)="skipToContent($event, main)">Đến nội dung chính</a>
+    <aside id="employee-navigation" class="ew-sidebar" [class.navigation-open]="mobileNavigationOpen" #sidebar>
+      <div class="ew-brand">
+        <span class="ew-brand-mark"><app-workspace-icon name="brand" /></span>
+        <strong>WORKMATE</strong>
+      </div>
 
-  <!-- SIDEBAR -->
-  <aside class="sidebar">
-
-    <div class="brand">
-      <h2>WORKMATE</h2>
-      <span>EMPLOYEE MANAGEMENT</span>
-    </div>
-
-    <div class="menu-title">
-      {{ role === 'manager'
-        ? 'MANAGER WORKSPACE'
-        : 'EMPLOYEE WORKSPACE' }}
-    </div>
-
-    <nav class="sidebar-menu">
-
-      @for (item of links; track item.label) {
-
-        @if (item.path) {
-          <a
-            [routerLink]="item.path"
-            routerLinkActive="active"
-            [class.related-active]="isRelatedPathActive(item)"
-            class="menu-item">
-
-            <span>{{ item.label }}</span>
-          </a>
-        } @else {
-          <span class="menu-item disabled">
-            {{ item.label }}
-          </span>
+      <p class="ew-menu-caption">EMPLOYEE WORKSPACE</p>
+      <nav class="ew-nav" aria-label="Điều hướng nhân viên">
+        @for (item of employeeLinks; track item.label) {
+          @if (item.path) {
+            <a class="ew-nav-item" [routerLink]="item.path" [class.active]="item.path === activePath()"
+              [class.related-active]="isRelatedPathActive(item)"
+              [attr.aria-current]="isEmployeeLinkActive(item) ? 'page' : null"
+              (click)="closeNavigation(main)">
+              <app-workspace-icon [name]="item.icon" />
+              <span>{{ item.label }}</span>
+            </a>
+          } @else {
+            <span class="ew-nav-item" aria-disabled="true">
+              <app-workspace-icon [name]="item.icon" />
+              <span>{{ item.label }}</span>
+            </span>
+          }
         }
+      </nav>
 
-      }
-
-    </nav>
-
-    <div class="sidebar-footer">
-      <div class="avatar">
-        {{ initials }}
+      <div class="ew-account">
+        <span class="ew-avatar" aria-hidden="true">{{ initials }}</span>
+        <div class="ew-account-text">
+          <strong [attr.title]="name">{{ name }}</strong>
+          <small>Nhân viên</small>
+        </div>
       </div>
+    </aside>
 
-      <div class="user-info">
-        <strong>{{ name }}</strong>
-        <small>{{ role === 'manager'
-          ? 'Manager'
-          : 'Employee' }}</small>
-      </div>
-    </div>
-
-  </aside>
-
-  <!-- MAIN CONTENT -->
-  <div class="main-area">
-
-    <header class="topbar">
-
-      <div>
-        <small>
-          Workspace / {{ title }}
-        </small>
-
-        <h2>{{ title }}</h2>
-      </div>
-
-      <div class="header-actions">
-        @if (role === 'employee') {
+    <div class="ew-content">
+      <header class="ew-topbar">
+        <div class="ew-breadcrumb">
+          <button class="ew-button ew-menu-toggle" type="button" aria-label="Menu nhân viên"
+            aria-controls="employee-navigation" [attr.aria-expanded]="mobileNavigationOpen"
+            (click)="toggleNavigation(sidebar, menuButton)" #menuButton>
+            <app-workspace-icon name="menu" />
+          </button>
+          <strong>Không gian nhân viên</strong>
+        </div>
+        <div class="ew-header-actions">
           <app-notification-bell />
-        }
-        <span class="help-icon">?</span>
+          <button class="ew-button" type="button" aria-label="Đăng xuất" (click)="logout()">
+            <app-workspace-icon name="logout" />
+            <span class="ew-logout-text">Đăng xuất</span>
+          </button>
+        </div>
+      </header>
+      <main class="ew-main" id="employee-main" tabindex="-1" #main>
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+} @else {
+  <div class="workmate-layout">
 
-        <button
-          type="button"
-          class="logout-btn"
-          (click)="logout()">
-          Đăng xuất
-        </button>
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="brand">
+        <h2>WORKMATE</h2>
+        <span>EMPLOYEE MANAGEMENT</span>
       </div>
 
-    </header>
+      <div class="menu-title">MANAGER WORKSPACE</div>
 
-    <main class="page-content">
-      <router-outlet></router-outlet>
-    </main>
+      <nav class="sidebar-menu">
+
+        @for (item of links; track item.label) {
+
+          @if (item.path) {
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="active"
+              [class.related-active]="isRelatedPathActive(item)"
+              class="menu-item">
+
+              <span>{{ item.label }}</span>
+            </a>
+          } @else {
+            <span class="menu-item disabled">
+              {{ item.label }}
+            </span>
+          }
+
+        }
+
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="avatar">
+          {{ initials }}
+        </div>
+
+        <div class="user-info">
+          <strong>{{ name }}</strong>
+          <small>Manager</small>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-area">
+
+      <header class="topbar">
+
+        <div>
+          <small>
+            Workspace / {{ title }}
+          </small>
+
+          <h2>{{ title }}</h2>
+        </div>
+
+        <div class="header-actions">
+          <span class="help-icon">?</span>
+
+          <button
+            type="button"
+            class="logout-btn"
+            (click)="logout()">
+            Đăng xuất
+          </button>
+        </div>
+
+      </header>
+
+      <main class="page-content">
+        <router-outlet></router-outlet>
+      </main>
+
+    </div>
 
   </div>
-
-</div>
+}
