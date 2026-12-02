@@ -277,6 +277,11 @@ export const routes: Routes = [
         path: 'attendance',
         loadComponent: () =>
           import('./features/attendance/attendance').then(m => m.Attendance)
+      },
+      {
+        path: 'leave-requests',
+        loadComponent: () =>
+          import('./features/leave-requests/leave-requests').then(m => m.LeaveRequests)
       }
 
     ]

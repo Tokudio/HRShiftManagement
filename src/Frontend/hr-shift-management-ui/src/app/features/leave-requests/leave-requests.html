@@ -1,0 +1,124 @@
+<section class="leave-page" aria-labelledby="leave-title">
+  <header class="page-header">
+    <div>
+      <h1 id="leave-title">Nghỉ phép &amp; đổi ca</h1>
+      <p>Gửi và theo dõi các yêu cầu cá nhân.</p>
+    </div>
+    <button type="button" (click)="refresh()" [disabled]="loading() || saving() || !!accessError()">Làm mới</button>
+  </header>
+
+  @if (accessError()) {
+    <div class="card">
+      <p class="error" role="alert">{{ accessError() }}</p>
+      <a routerLink="/login">Về trang đăng nhập</a>
+    </div>
+  } @else {
+    <section class="card" aria-labelledby="request-title" [attr.aria-busy]="saving()">
+      <h2 id="request-title">Gửi yêu cầu nghỉ phép</h2>
+      <p class="muted time-note">Nhập ngày và giờ theo giờ Việt Nam.</p>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <fieldset [disabled]="saving()">
+          <div class="time-fields">
+            <div class="field">
+              <label for="leave-start">Thời gian bắt đầu <span aria-hidden="true">*</span></label>
+              <input id="leave-start" type="datetime-local" formControlName="startTime" required
+                [attr.aria-invalid]="fieldError('startTime') ? 'true' : null"
+                [attr.aria-describedby]="fieldError('startTime') ? 'leave-start-error' : null">
+              @if (fieldError('startTime'); as error) {
+                <p class="field-error" id="leave-start-error" role="alert">{{ error }}</p>
+              }
+            </div>
+            <div class="field">
+              <label for="leave-end">Thời gian kết thúc <span aria-hidden="true">*</span></label>
+              <input id="leave-end" type="datetime-local" formControlName="endTime" required
+                [attr.aria-invalid]="fieldError('endTime') ? 'true' : null"
+                [attr.aria-describedby]="fieldError('endTime') ? 'leave-end-error' : null">
+              @if (fieldError('endTime'); as error) {
+                <p class="field-error" id="leave-end-error" role="alert">{{ error }}</p>
+              }
+            </div>
+          </div>
+          <div class="field reason-field">
+            <label for="leave-reason">Lý do nghỉ phép <span aria-hidden="true">*</span></label>
+            <textarea id="leave-reason" rows="4" formControlName="reason" required
+              [attr.aria-invalid]="fieldError('reason') ? 'true' : null"
+              [attr.aria-describedby]="fieldError('reason') ? 'leave-reason-count leave-reason-error' : 'leave-reason-count'"></textarea>
+            <div class="reason-footer">
+              @if (fieldError('reason'); as error) {
+                <p class="field-error" id="leave-reason-error" role="alert">{{ error }}</p>
+              }
+              <span class="muted reason-count" id="leave-reason-count"
+                [class.field-error]="reasonLength > reasonLimit">{{ reasonLength }} / {{ reasonLimit }} ký tự</span>
+            </div>
+          </div>
+        </fieldset>
+
+        @if (actionError()) {
+          <p class="error notice" role="alert">{{ actionError() }}</p>
+        }
+        @if (success()) {
+          <p class="success notice" role="status">Đã gửi yêu cầu nghỉ phép.</p>
+        }
+        <div class="form-actions">
+          <button type="submit" class="primary" [disabled]="saving() || !!review()">
+            {{ saving() ? 'Đang gửi…' : 'Gửi yêu cầu' }}
+          </button>
+          @if (review()) {
+            <button type="button" (click)="confirmReview()" [disabled]="review() !== 'ready' || loading()">
+              Tôi đã kiểm tra danh sách
+            </button>
+          }
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="history-title" [attr.aria-busy]="loading()">
+      <h2 id="history-title">Yêu cầu nghỉ phép của tôi</h2>
+      @if (loading()) {
+        <p class="muted state" role="status">Đang tải danh sách yêu cầu…</p>
+      } @else if (historyError()) {
+        <p class="error notice" role="alert">{{ historyError() }}</p>
+        <button class="retry" type="button" (click)="refresh()" [disabled]="saving()">Tải lại danh sách</button>
+      } @else if (history(); as result) {
+        @if (result.items.length) {
+          <div class="table-scroll" role="region" aria-label="Bảng yêu cầu nghỉ phép" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Ngày gửi</th>
+                  <th scope="col">Bắt đầu</th>
+                  <th scope="col">Kết thúc</th>
+                  <th scope="col">Lý do nghỉ</th>
+                  <th scope="col">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of result.items; track item.id) {
+                  <tr>
+                    <td>{{ showTime(item.createdAt) }}</td>
+                    <td>{{ showTime(item.startTimeUtc) }}</td>
+                    <td>{{ showTime(item.endTimeUtc) }}</td>
+                    <td class="reason-text">{{ item.reason }}</td>
+                    <td><span class="status" [class.pending]="item.status === 'Pending'"
+                      [class.approved]="item.status === 'Approved'" [class.rejected]="item.status === 'Rejected'">
+                      {{ statusText(item.status) }}
+                    </span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted state" role="status">{{ result.page === 1 ? 'Bạn chưa có yêu cầu nghỉ phép.' : 'Trang này chưa có yêu cầu.' }}</p>
+        }
+        @if (result.page > 1 || result.hasMore) {
+          <nav class="pagination" aria-label="Phân trang yêu cầu nghỉ phép">
+            <button type="button" (click)="changePage(result.page - 1)" [disabled]="result.page <= 1 || saving()">Trang trước</button>
+            <span>Trang {{ result.page }}</span>
+            <button type="button" (click)="changePage(result.page + 1)" [disabled]="!result.hasMore || saving()">Trang sau</button>
+          </nav>
+        }
+      }
+    </section>
+  }
+</section>

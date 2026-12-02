@@ -113,7 +113,8 @@ export class WorkspaceLayout {
     },
     {
       label: 'Nghỉ phép & đổi ca',
-      icon: '▣'
+      icon: '▣',
+      path: '/employee/leave-requests'
     },
     {
       label: 'Thông báo',
@@ -166,6 +167,10 @@ export class WorkspaceLayout {
 
     if (path.includes('/employee/attendance')) {
       return 'Chấm công';
+    }
+
+    if (path.includes('/employee/leave-requests')) {
+      return 'Nghỉ phép & đổi ca';
     }
 
     if (path.includes('/employees/new')) {

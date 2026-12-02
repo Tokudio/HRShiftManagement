@@ -2,6 +2,7 @@
 -- Phase 1 dùng database/Scripts/AddNotifications.sql.
 -- Phase 1.2 dùng database/Scripts/ReconcileMigrationHistory.sql khi baseline cần đồng bộ.
 -- Phase 2.3 chuẩn bị database/Scripts/AddAttendance.sql. Xem hướng dẫn Attendance ở cuối file.
+-- Phase 3.3 chuẩn bị database/Scripts/AddLeaveRequests.sql. Xem mục Leave Request ở cuối file.
 
 USE HRShiftManagementDb;
 GO
@@ -489,6 +490,150 @@ ORDER BY i.name, ic.key_ordinal;
 SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
 FROM sys.check_constraints
 WHERE parent_object_id = @AttendanceTableId ORDER BY name;
+*/
+
+/*
+PHASE 3.3 — ĐỒNG BỘ DATABASE CHO LEAVE REQUEST
+
+Migration nền cuối là 20261201133748_AddAttendance.
+Migration đích là 20261202021603_AddLeaveRequests, ProductVersion 9.0.2.
+Script của nhóm là database/Scripts/AddLeaveRequests.sql.
+Chỉ triển khai sau khi môi trường được phê duyệt. Phase 3.3 chuẩn bị script
+và chạy kiểm tra tĩnh. Kiểm thử SQL Server live thuộc Phase 3.4.
+
+Quy trình
+Pull code → Backup → Audit → Hoàn thành migration nền còn thiếu →
+AddLeaveRequests.sql → Xác minh → Khởi động lại Backend → Chạy Angular →
+Kiểm thử Leave Request.
+
+1. Xác minh đúng instance và database, rồi tạm dừng Backend và tác vụ ghi vào
+   database đích trước khi backup. Dùng đường dẫn được xác nhận và tên tệp mới.
+   Tạo Full Backup COPY_ONLY, CHECKSUM theo hướng dẫn trước đó. Kiểm tra
+   RESTORE HEADERONLY và RESTORE VERIFYONLY WITH CHECKSUM trước khi triển khai.
+
+2. Chạy truy vấn chỉ đọc ở cuối mục này để đối chiếu schema và lịch sử. Năm
+   migration nền phải có ProductVersion 9.0.2:
+   - 20261102064120_InitialAuthentication
+   - 20261107083846_AddShiftManagement
+   - 20261117041914_AddEmployeeProfiles
+   - 20261201064335_AddNotifications
+   - 20261201133748_AddAttendance
+
+   Chọn bước tiếp theo theo trạng thái thực tế của database:
+   - Chưa có AddNotifications, ba migration đầu và schema khớp: áp dụng script
+     AddNotifications đã duyệt, xác minh, rồi chuyển sang AddAttendance.
+   - Chưa có AddAttendance, bốn migration đầu và schema khớp: áp dụng script
+     AddAttendance đã duyệt và xác minh.
+   - Đủ năm migration nền, schema khớp và chưa có dbo.LeaveRequests: chạy riêng
+     AddLeaveRequests.sql. Bỏ qua các script nền đã xác minh.
+   - Thiếu migration history nhưng schema tương ứng đã tồn tại, hoặc history có
+     mà thiếu bảng: dừng và báo nhóm. ReconcileMigrationHistory.sql chỉ dùng khi
+     đích thuộc baseline đã audit ở Phase 1.2 và có phê duyệt riêng.
+   - Đã có AddLeaveRequests: dùng AddLeaveRequests.sql để xác minh schema và
+     lịch sử. Khi cả hai khớp, script kết thúc mà không ghi thêm lịch sử hay DDL.
+   - Schema không khớp, phiên bản sai hoặc có migration ngoài danh sách: dừng và
+     gửi kết quả metadata cùng mã lỗi cho nhóm để audit riêng.
+
+3. Mở AddLeaveRequests.sql trong một cửa sổ SSMS mới, chọn đúng database, điền
+   @ExpectedInstance và @ExpectedDatabase theo SERVERPROPERTY('ServerName') và
+   DB_NAME() đã xác minh. Giá trị mặc định NULL sẽ khiến script dừng. Chạy toàn
+   bộ file trong một phiên không có transaction mở. Tài khoản triển khai cần
+   VIEW DEFINITION và quyền thực thi migration phù hợp tại database đích.
+   Quy trình nhóm dùng SQL script đã review. Với cùng migration, chỉ dùng một
+   phương thức triển khai, SQL script hoặc dotnet ef database update.
+
+4. Sau khi script thành công, xác minh đủ sáu migration 9.0.2 và bảng mới có
+   đúng 10 cột. PK là PK_LeaveRequests (Id). FK UserId trỏ đến dbo.Users.Id,
+   dùng NO_ACTION và còn enabled/trusted. Hai CHECK enabled/trusted xác minh
+   EndTimeUtc > StartTimeUtc và Status đúng Pending/Approved/Rejected. Status
+   có DEFAULT Pending, so sánh bằng Latin1_General_100_BIN2 và kiểm tra
+   DATALENGTH là 14 hoặc 16 byte theo giá trị. Index lịch sử dùng UserId ASC,
+   CreatedAt DESC, Id DESC. Index overlap dùng UserId, Status, StartTimeUtc
+   ASC và INCLUDE EndTimeUtc. Hai index này đều non-unique, không có filter.
+   Nếu lỗi trước commit, đọc lại schema và history để xác minh rollback. Nếu
+   mất kết nối lúc commit, dùng kết nối mới để xác minh trước khi thử lại.
+
+5. Khởi động lại Backend bằng cấu hình của môi trường vừa cập nhật và chạy
+   Angular. Leave Request không cần feature flag hoặc User Secrets riêng.
+   Tiếp tục dùng cấu hình JWT, Notification và Attendance hiện có. Đăng nhập
+   Employee, mở /employee/leave-requests và kiểm tra lịch sử cá nhân. Chỉ gửi
+   yêu cầu thử trên QA đã duyệt. Nhập giờ bắt đầu, giờ kết thúc và lý do, gửi
+   một lần rồi xác minh yêu cầu Chờ duyệt và vẫn xuất hiện sau khi reload.
+   Đối chiếu UTC trong API với thời gian Asia/Ho_Chi_Minh trên giao diện.
+
+KẾ HOẠCH KIỂM THỬ LIVE PHASE 3.4
+
+- Chuẩn bị SQL Server QA cách ly có đủ năm migration nền, backup đã xác minh,
+  hai tài khoản Employee, một Manager và một Admin để kiểm tra quyền. Áp dụng
+  duy nhất AddLeaveRequests và dùng dữ liệu QA riêng cho các thao tác ghi.
+- Các service Angular hiện có URL tuyệt đối trỏ tới localhost:7075, gồm
+  Authentication. Khi chạy QA trên cổng riêng, phục vụ bản build QA qua proxy
+  loopback và chuyển các URL API đó sang Backend QA trong bản phục vụ kiểm thử.
+  Xác minh đích request trong Chrome Network trước khi đăng nhập bằng tài khoản QA.
+- Database: xác minh bảng, PK và FK enforcement, NO_ACTION, DEFAULT Pending và
+  cả hai CHECK. Thử trạng thái sai hoa thường, dư dấu cách, giá trị ngoài hợp
+  đồng và khoảng kết thúc bằng hoặc trước bắt đầu. Kiểm tra UTC round-trip.
+  Chạy lại script để kiểm tra idempotency. Kiểm tra sai đích, trùng tên đối
+  tượng, schema/history lệch và rollback có kiểm soát trên bản QA riêng.
+  Đối chiếu số bản ghi nghiệp vụ nền trước và sau.
+- Concurrent requests: thử hai yêu cầu giống nhau, chồng lấn và rời nhau của
+  cùng Employee, rồi thử hai Employee gửi cùng lúc. Kiểm tra lock timeout,
+  cancellation, rollback, giải phóng khóa sau commit và rollback, và trường
+  hợp thời điểm bắt đầu vừa qua trong lúc chờ khóa. Xác minh quyền thực thi
+  sp_getapplock bằng tài khoản kết nối của ứng dụng QA, không cấp thêm quyền.
+  Chỉ overlap thực sự trả 409. Lock timeout/lỗi khóa tạm thời trả 503 theo
+  hợp đồng. Các khoảng Pending/Approved của cùng Employee phải rời nhau.
+- API và Chrome: kiểm tra JWT, quyền Employee còn hoạt động, quyền truy cập cá
+  nhân với hai tài khoản, ba trường bắt buộc, lý do quá dài, khoảng giờ không
+  hợp lệ, nghỉ hồi tố, Pending, reload, phân trang, 409, 503 và mất phản hồi
+  sau commit. Kiểm tra màn hình desktop 1366 px, mobile 390 px và giờ Việt Nam
+  khi trình duyệt đặt múi giờ khác.
+- Regression live: Authentication và Authorization, Shift Management, Shift
+  Assignment, Notification, Attendance Check-in, Check-out và History.
+
+Deployment lock dùng chung với các script baseline. Business lock dùng
+namespace HRShiftManagement:LeaveRequest:<UserId>. CHECK chỉ xác minh từng
+hàng. Mọi luồng ghi có thể tạo khoảng nghỉ chồng lấn phải dùng chung business
+lock theo Employee trong transaction đang ghi.
+
+LỆNH XÁC MINH LEAVE REQUEST CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SAU
+
+SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
+
+SELECT MigrationId, ProductVersion
+FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
+
+DECLARE @LeaveRequestTableId int = OBJECT_ID(N'dbo.LeaveRequests', N'U');
+SELECT @LeaveRequestTableId AS LeaveRequestObjectId;
+
+SELECT c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType,
+       c.max_length AS MaxLengthBytes, c.precision, c.scale, c.is_nullable,
+       c.collation_name, d.definition AS DefaultDefinition
+FROM sys.columns AS c
+LEFT JOIN sys.default_constraints AS d ON d.object_id = c.default_object_id
+WHERE c.object_id = @LeaveRequestTableId ORDER BY c.column_id;
+
+SELECT f.name AS ForeignKey, COL_NAME(fc.parent_object_id, fc.parent_column_id) AS SourceColumn,
+       OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
+       OBJECT_NAME(f.referenced_object_id) AS TargetTable,
+       COL_NAME(fc.referenced_object_id, fc.referenced_column_id) AS TargetColumn,
+       f.delete_referential_action_desc, f.update_referential_action_desc,
+       f.is_disabled, f.is_not_trusted
+FROM sys.foreign_keys AS f
+JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
+WHERE f.parent_object_id = @LeaveRequestTableId ORDER BY f.name, fc.constraint_column_id;
+
+SELECT i.name AS IndexName, i.is_primary_key, i.is_unique, i.filter_definition,
+       COL_NAME(ic.object_id, ic.column_id) AS ColumnName, ic.key_ordinal,
+       ic.is_descending_key, ic.is_included_column
+FROM sys.indexes AS i
+JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+WHERE i.object_id = @LeaveRequestTableId
+ORDER BY i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id;
+
+SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
+FROM sys.check_constraints
+WHERE parent_object_id = @LeaveRequestTableId ORDER BY name;
 */
 
 
