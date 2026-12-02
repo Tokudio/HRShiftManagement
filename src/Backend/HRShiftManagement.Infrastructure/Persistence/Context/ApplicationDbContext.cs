@@ -1,5 +1,6 @@
 
 using HRShiftManagement.Domain.Entities;
+using HRShiftManagement.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HRShiftManagement.Infrastructure.Persistence.Context;
@@ -49,6 +50,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<Attendance> Attendances => Set<Attendance>();
 
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
 
     // ============================================
     // Cau hinh cac Entity
@@ -61,7 +64,9 @@ public class ApplicationDbContext : DbContext
 
         // Tu dong nap cac Entity Configuration
         modelBuilder.ApplyConfigurationsFromAssembly(
-            typeof(ApplicationDbContext).Assembly
+            typeof(ApplicationDbContext).Assembly,
+            type => type != typeof(LeaveRequestConfiguration)
         );
+        modelBuilder.ApplyConfiguration(new LeaveRequestConfiguration(Database.IsSqlServer()));
     }
 }
