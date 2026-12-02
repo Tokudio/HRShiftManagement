@@ -1,802 +1,382 @@
--- Tệp tham chiếu lịch sử. Xem hướng dẫn ở cuối file và chỉ chạy script riêng đã được review.
--- Phase 1 dùng database/Scripts/AddNotifications.sql.
--- Phase 1.2 dùng database/Scripts/ReconcileMigrationHistory.sql khi baseline cần đồng bộ.
--- Phase 2.3 chuẩn bị database/Scripts/AddAttendance.sql. Xem hướng dẫn Attendance ở cuối file.
--- Phase 3.3 chuẩn bị database/Scripts/AddLeaveRequests.sql. Xem mục Leave Request ở cuối file.
--- Phase 4.3 chuẩn bị database/Scripts/AddShiftChangeRequests.sql. Xem mục Đổi ca ở cuối file.
-
-USE HRShiftManagementDb;
-GO
-
-CREATE TABLE [dbo].[Shifts] (
-    [Id] UNIQUEIDENTIFIER NOT NULL,
-    [Name] NVARCHAR(100) NOT NULL,
-    [StartTime] TIME(0) NOT NULL,
-    [EndTime] TIME(0) NOT NULL,
-    [MinEmployees] INT NOT NULL,
-    [MaxEmployees] INT NOT NULL,
-    [CreatedAt] DATETIME2 NOT NULL,
-    [UpdatedAt] DATETIME2 NULL,
-    [CreatedBy] NVARCHAR(MAX) NULL,
-    [UpdatedBy] NVARCHAR(MAX) NULL,
-
-    CONSTRAINT [PK_Shifts]
-        PRIMARY KEY ([Id]),
-
-    CONSTRAINT [CK_Shifts_Employees]
-        CHECK (
-            [MinEmployees] >= 1
-            AND [MaxEmployees] >= [MinEmployees]
-        ),
-
-    CONSTRAINT [CK_Shifts_Time]
-        CHECK ([StartTime] <> [EndTime])
-);
-GO
-
-CREATE UNIQUE INDEX [IX_Shifts_Name]
-ON [dbo].[Shifts] ([Name]);
-GO
-
-
-
-CREATE TABLE [dbo].[ShiftAssignments] (
-    [Id] UNIQUEIDENTIFIER NOT NULL,
-    [ShiftId] UNIQUEIDENTIFIER NOT NULL,
-    [EmployeeId] UNIQUEIDENTIFIER NOT NULL,
-    [WorkDate] DATE NOT NULL,
-    [CreatedAt] DATETIME2 NOT NULL,
-    [UpdatedAt] DATETIME2 NULL,
-    [CreatedBy] NVARCHAR(MAX) NULL,
-    [UpdatedBy] NVARCHAR(MAX) NULL,
-
-    CONSTRAINT [PK_ShiftAssignments]
-        PRIMARY KEY ([Id]),
-
-    CONSTRAINT [FK_ShiftAssignments_Shifts_ShiftId]
-        FOREIGN KEY ([ShiftId])
-        REFERENCES [dbo].[Shifts] ([Id])
-        ON DELETE NO ACTION,
-
-    CONSTRAINT [FK_ShiftAssignments_Users_EmployeeId]
-        FOREIGN KEY ([EmployeeId])
-        REFERENCES [dbo].[Users] ([Id])
-        ON DELETE NO ACTION
-);
-GO
-
-CREATE INDEX [IX_ShiftAssignments_EmployeeId]
-ON [dbo].[ShiftAssignments] ([EmployeeId]);
-GO
-
-CREATE INDEX [IX_ShiftAssignments_ShiftId_WorkDate]
-ON [dbo].[ShiftAssignments] ([ShiftId], [WorkDate]);
-GO
-
-
-IF OBJECT_ID(N'dbo.Shifts', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.Shifts (
-        Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
-        Name NVARCHAR(100) NOT NULL,
-        StartTime TIME(0) NOT NULL,
-        EndTime TIME(0) NOT NULL,
-        MinEmployees INT NOT NULL,
-        MaxEmployees INT NOT NULL,
-        CreatedAt DATETIME2 NOT NULL,
-        UpdatedAt DATETIME2 NULL,
-        CreatedBy NVARCHAR(MAX) NULL,
-        UpdatedBy NVARCHAR(MAX) NULL,
-
-        CONSTRAINT CK_Shifts_Employees
-        CHECK (
-            MinEmployees >= 1
-            AND MaxEmployees >= MinEmployees
-        ),
-
-        CONSTRAINT CK_Shifts_Time
-        CHECK (StartTime <> EndTime)
-    );
-
-    CREATE UNIQUE INDEX IX_Shifts_Name
-    ON dbo.Shifts(Name);
-END;
-GO
-
-
-IF OBJECT_ID(N'dbo.ShiftAssignments', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.ShiftAssignments (
-        Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
-        ShiftId UNIQUEIDENTIFIER NOT NULL,
-        EmployeeId UNIQUEIDENTIFIER NOT NULL,
-        WorkDate DATE NOT NULL,
-        CreatedAt DATETIME2 NOT NULL,
-        UpdatedAt DATETIME2 NULL,
-        CreatedBy NVARCHAR(MAX) NULL,
-        UpdatedBy NVARCHAR(MAX) NULL,
-
-        CONSTRAINT FK_ShiftAssignments_Shifts
-        FOREIGN KEY (ShiftId)
-        REFERENCES dbo.Shifts(Id),
-
-        CONSTRAINT FK_ShiftAssignments_Users
-        FOREIGN KEY (EmployeeId)
-        REFERENCES dbo.Users(Id)
-    );
-
-    CREATE INDEX IX_ShiftAssignments_EmployeeId
-    ON dbo.ShiftAssignments(EmployeeId);
-
-    CREATE INDEX IX_ShiftAssignments_ShiftId_WorkDate
-    ON dbo.ShiftAssignments(ShiftId, WorkDate);
-END;
-GO
-
-
-IF OBJECT_ID(N'dbo.EmployeeProfiles', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.EmployeeProfiles (
-        Id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
-        UserId UNIQUEIDENTIFIER NULL,
-        EmployeeCode NVARCHAR(24) NOT NULL,
-        FullName NVARCHAR(200) NOT NULL,
-        PhoneNumber NVARCHAR(20) NOT NULL,
-        DateOfBirth DATE NOT NULL,
-        Position NVARCHAR(100) NOT NULL,
-        Department NVARCHAR(100) NOT NULL,
-        Email NVARCHAR(256) NULL,
-        Address NVARCHAR(300) NULL,
-        JoinedOn DATE NULL,
-        Notes NVARCHAR(2000) NULL,
-        Status NVARCHAR(30) NOT NULL,
-        CreatedAt DATETIME2 NOT NULL,
-        UpdatedAt DATETIME2 NULL,
-        CreatedBy NVARCHAR(MAX) NULL,
-        UpdatedBy NVARCHAR(MAX) NULL,
-
-        CONSTRAINT FK_EmployeeProfiles_Users
-        FOREIGN KEY (UserId)
-        REFERENCES dbo.Users(Id)
-    );
-
-    CREATE UNIQUE INDEX IX_EmployeeProfiles_EmployeeCode
-    ON dbo.EmployeeProfiles(EmployeeCode);
-
-    CREATE UNIQUE INDEX IX_EmployeeProfiles_UserId
-    ON dbo.EmployeeProfiles(UserId)
-    WHERE UserId IS NOT NULL;
-END;
-GO
-
-/*
-QUY TRÌNH ĐỒNG BỘ SQL CHO PHASE 1 — NOTIFICATION MANAGEMENT
-
-1. Sau khi thay đổi được merge, cập nhật nhánh main của nhóm và đọc hướng dẫn SQL
-   của đợt cập nhật. Kiểm tra connection string Development của máy mình, tránh
-   đưa credentials vào Git.
-
-2. Xác định thứ tự schema.
-   - database/HRShiftManagement.sql là script khởi tạo Authentication.
-   - Các đoạn cũ ở trên ghi lại DDL từng dùng cho Shifts, ShiftAssignments và
-     EmployeeProfiles. Có các phương án cũ trùng phạm vi, nên không chạy cả file
-     updateSQL.txt. Không dùng các đoạn này để bổ sung lịch sử EF Core.
-   - Đích chạy Notification phải có schema khớp ba migration đã ghi nhận theo thứ
-     tự InitialAuthentication, AddShiftManagement, AddEmployeeProfiles.
-   - database/Scripts/AddNotifications.sql là script duy nhất cho Notification.
-
-3. Backup đầy đủ database Development cá nhân. Mở cửa sổ query mới trong SSMS.
-   Xác nhận instance và chọn HRShiftManagementDb. Chạy riêng các lệnh SELECT để
-   đối chiếu schema và lịch sử trước khi chạy script đã được nhóm duyệt.
-
-4. Chọn luồng theo kết quả audit của từng database.
-   - Đủ ba migration nền và schema khớp: bỏ qua reconciliation. Khi deployment
-     được duyệt, chạy toàn bộ database/Scripts/AddNotifications.sql.
-   - Thiếu migration history nhưng schema tương đương: đối chiếu tên và cấu trúc
-     ràng buộc, xin duyệt reconciliation riêng, chạy script phù hợp và xác minh
-     lại baseline trước AddNotifications.
-   - Schema hoặc lịch sử ngoài baseline đã duyệt: dừng và gửi metadata cho nhóm.
-   - Đã áp dụng AddNotifications: đối chiếu cả migration history lẫn schema.
-     Nếu cả hai khớp, lần chạy lại AddNotifications chỉ xác minh. Mismatch cần
-     review riêng.
-   Quy trình chung là Backup → Audit → Reconciliation nếu cần → AddNotifications
-   → Verify. Nếu vừa reconciliation, tạo và xác minh full backup mới trước khi
-   thêm Notifications.
-
-5. Sau khi chạy thành công, mở query riêng và sao chép các lệnh SELECT bên dưới.
-   Kỳ vọng một dòng lịch sử AddNotifications, bảng dbo.Notifications với 15 cột,
-   PK_Notifications, FK_Notifications_Users_UserId (NO_ACTION), hai CHECK
-   constraints đang bật và hai index nghiệp vụ. Index Unread lọc IsRead = 0.
-
-6. Build backend bằng dotnet build HRShiftManagement.sln. Trong
-   src/Frontend/hr-shift-management-ui, chạy npm.cmd run build -- --configuration production.
-   Phase 1.4 dừng ở xác minh schema và hồi quy. Bật Notifications__Enabled và
-   kiểm thử luồng thông báo nghiệp vụ thuộc Phase 1.5, sau phê duyệt riêng.
-
-LỆNH XÁC MINH CHỈ ĐỌC — SAO CHÉP TỪ DÒNG SELECT ĐẦU TIÊN
-
-SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
-
-SELECT name AS TableName
-FROM sys.tables
-WHERE schema_id = SCHEMA_ID(N'dbo')
-  AND name IN (N'Users', N'RefreshTokens', N'Shifts', N'ShiftAssignments',
-               N'EmployeeProfiles', N'__EFMigrationsHistory', N'Notifications')
-ORDER BY name;
-
-SELECT MigrationId, ProductVersion
-FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
-
-SELECT name, TYPE_NAME(user_type_id) AS DataType, max_length, scale, is_nullable
-FROM sys.columns
-WHERE object_id = OBJECT_ID(N'dbo.Notifications', N'U')
-ORDER BY column_id;
-
-SELECT name, OBJECT_SCHEMA_NAME(referenced_object_id) AS TargetSchema,
-       OBJECT_NAME(referenced_object_id) AS TargetTable,
-       delete_referential_action_desc, is_disabled, is_not_trusted
-FROM sys.foreign_keys
-WHERE parent_object_id = OBJECT_ID(N'dbo.Notifications', N'U');
-
-SELECT name, definition, is_disabled, is_not_trusted
-FROM sys.check_constraints
-WHERE parent_object_id = OBJECT_ID(N'dbo.Notifications', N'U');
-
-SELECT i.name, i.is_primary_key, i.is_unique, i.is_disabled, i.filter_definition,
-       c.name AS KeyColumn, ic.key_ordinal, ic.is_descending_key
-FROM sys.indexes AS i
-JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
-JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-WHERE i.object_id = OBJECT_ID(N'dbo.Notifications', N'U') AND ic.key_ordinal > 0
-ORDER BY i.name, ic.key_ordinal;
-*/
-
-/*
-PHASE 1.2 — ĐỒNG BỘ BASELINE TRƯỚC ADDNOTIFICATIONS
-
-Mỗi thành viên xác minh SERVERPROPERTY('ServerName') và DB_NAME(), audit schema
-và lịch sử của database Development được giao. Khi được duyệt, điền tên instance
-đã audit vào @ExpectedServer trong cửa sổ query của ReconcileMigrationHistory.sql.
-Script để trống biến này trong repository và sẽ dừng nếu chưa điền.
-Nếu tên ràng buộc, schema hoặc lịch sử khác các trường hợp script nhận diện,
-gửi kết quả audit cho nhóm. Không thay điều kiện kiểm tra để buộc script chạy.
-
-1. Backup và xác minh trước cửa sổ bảo trì
-   - Tạm dừng backend và các tác vụ ghi vào database đã xác minh. Trong SSMS,
-     chọn Databases > HRShiftManagementDb > Tasks > Back Up, chọn Full và Copy-only.
-     Chọn tệp .bak mới ở đường dẫn đã duyệt, SQL Server có quyền ghi và đủ dung
-     lượng. Bật backup checksum. Giữ bản backup trong vùng lưu trữ được bảo vệ.
-   - Trong query riêng, dùng RESTORE HEADERONLY FROM DISK = N'<đường dẫn đã duyệt>'
-     để kiểm tra DatabaseName, BackupType (1 = Full), Position và thời điểm backup.
-     Dùng RESTORE VERIFYONLY FROM DISK = N'<đường dẫn đã duyệt>'
-     WITH FILE = <Position>, CHECKSUM để xác nhận backup set đầy đủ, đọc được và
-     checksum hợp lệ. VERIFYONLY không thay thế việc kiểm chứng restore thực tế.
-   - Nếu backup hoặc verify lỗi, dừng và xử lý cùng người phụ trách database.
-
-2. Review schema và chạy riêng ReconcileMigrationHistory.sql sau khi được duyệt.
-   Script kiểm tra đúng đích, toàn bộ baseline trong dbo, các ràng buộc, dữ liệu
-   liên quan và lịch sử. Với trạng thái đã audit, nó đổi tên hai constraint
-   trên EmployeeProfiles (index gắn với PK đổi tên cùng PK) và bổ sung đúng các
-   dòng AddShiftManagement, AddEmployeeProfiles còn thiếu. Cả hai thao tác cùng
-   nằm trong một transaction. Không có DML trên bảng nghiệp vụ.
-
-3. Xác minh baseline bằng các câu SELECT dưới đây. Kỳ vọng ba dòng lịch sử nền
-   phiên bản 9.0.2, PK và index PK_EmployeeProfiles, FK
-   FK_EmployeeProfiles_Users_UserId truy chiếu dbo.Users.Id. FK phải enabled,
-   trusted, hành động DELETE và UPDATE đều là NO_ACTION. Có thể chạy lại
-   ReconcileMigrationHistory.sql trước AddNotifications để kiểm tra no-op.
-
-4. Sau khi baseline đã khớp, tạo và xác minh full backup mới. Khi Phase 1.4
-   được duyệt, chạy AddNotifications.sql rồi xác minh Notification schema bằng
-   lệnh SELECT của Phase 1 ở trên. Giữ Notifications__Enabled ở trạng thái tắt
-   cho tới khi Phase 1.5 được duyệt.
-
-5. Nếu reconciliation lỗi trước commit, giữ nguyên trạng thái hiện tại, lưu
-   mã lỗi và kiểm tra lại metadata/lịch sử sau rollback. Nếu mất kết nối hoặc
-   chưa rõ commit đã xong, kiểm tra kết quả qua query mới trước khi chạy lại.
-   Rollback transaction chỉ có tác dụng trước commit. Sau commit, giữ backend
-   tạm dừng nếu cần hoàn tác và để DBA xác minh bản backup, điểm khôi phục và
-   dữ liệu phát sinh sau backup. Restore hoặc ghi đè cần phê duyệt riêng.
-   Tránh xóa dòng migration hoặc đổi tên thủ công để xử lý lỗi.
-
-LỆNH XÁC MINH BASELINE CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SELECT SAU
-
-SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
-
-SELECT MigrationId, ProductVersion
-FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
-
-SELECT pk.name AS PrimaryKey, i.name AS IndexName, i.type_desc, i.is_unique,
-       c.name AS KeyColumn, ic.key_ordinal, ic.is_descending_key
-FROM sys.key_constraints AS pk
-JOIN sys.indexes AS i ON i.object_id = pk.parent_object_id AND i.index_id = pk.unique_index_id
-JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
-JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-WHERE pk.parent_object_id = OBJECT_ID(N'dbo.EmployeeProfiles', N'U')
-  AND pk.type = N'PK' AND ic.key_ordinal > 0
-ORDER BY ic.key_ordinal;
-
-SELECT f.name AS ForeignKey, c.name AS SourceColumn,
-       OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
-       OBJECT_NAME(f.referenced_object_id) AS TargetTable, rc.name AS TargetColumn,
-       f.delete_referential_action_desc, f.update_referential_action_desc,
-       f.is_disabled, f.is_not_trusted
-FROM sys.foreign_keys AS f
-JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
-JOIN sys.columns AS c ON c.object_id = fc.parent_object_id AND c.column_id = fc.parent_column_id
-JOIN sys.columns AS rc ON rc.object_id = fc.referenced_object_id AND rc.column_id = fc.referenced_column_id
-WHERE f.parent_object_id = OBJECT_ID(N'dbo.EmployeeProfiles', N'U')
-ORDER BY f.name, fc.constraint_column_id;
-*/
-
-/*
-PHASE 1.5 — KÍCH HOẠT VÀ KIỂM THỬ NOTIFICATION TRÊN DEVELOPMENT
-
-Thực hiện theo thứ tự Backup → Audit → Reconciliation nếu cần → AddNotifications
-→ Verify → Enable Notification → Restart Backend → Integration Testing.
-
-1. Trước khi bật, xác minh đủ bốn dòng migration 9.0.2 và dbo.Notifications:
-   15 cột, PK_Notifications, FK_Notifications_Users_UserId, hai CHECK constraints
-   và hai index nghiệp vụ. Dùng các câu SELECT xác minh schema ở trên.
-   Notification nhận UserId từ ShiftAssignment.EmployeeId, trỏ tới Users.Id.
-   EmployeeProfiles không phải điều kiện để nhận và đọc thông báo.
-
-2. Sau khi pull và xác minh database, mở PowerShell riêng cho backend Development.
-   Kiểm tra connection string và chứng chỉ HTTPS localhost rồi khởi động:
-
-   dotnet run --project src/Backend/HRShiftManagement.API --launch-profile https
-
-   Profile https chọn Development. appsettings.Development.json được theo dõi
-   trong Git và mặc định bật Notification. appsettings.json mặc định tắt.
-   Không cần đặt Notification trong User Secrets hoặc biến môi trường để bật.
-   Cấu hình JWT và kết nối database của từng máy vẫn theo quy trình hiện có.
-   Nếu kết quả khác mặc định, kiểm tra User Secrets (Notifications:Enabled),
-   biến môi trường (Notifications__Enabled) và tham số dòng lệnh. Các nguồn
-   này có thể ghi đè JSON. launchSettings.json hiện chỉ chọn môi trường.
-
-   Kiểm tra log startup, Swagger và đích database. Với JWT của Employee đã được
-   phép dùng, GET /api/notifications trả 200 khi flag có hiệu lực. API này trả
-   503 khi flag tắt và JWT hợp lệ. Thiếu JWT hoặc JWT không hợp lệ vẫn trả 401.
-   Khi chỉ được phép đọc Development, dùng dữ liệu và JWT riêng ở database QA
-   để kiểm chứng các thao tác ghi.
-
-3. Kiểm thử các API Notification:
-   - GET /api/notifications?page=1&pageSize=20
-   - GET /api/notifications/unread-count
-   - PATCH /api/notifications/{id}/read
-   - PATCH /api/notifications/read-all
-   Dùng Admin hoặc Manager phân ca trên QA. Kiểm tra một thông báo đúng UserId,
-   ngày và giờ ca. Sửa tên/giờ mẫu ca hoặc gỡ và phân lịch mới để kiểm tra thông
-   báo thay đổi. Xác minh người khác không đọc hoặc đánh dấu được mục của chủ sở
-   hữu, đánh dấu lặp giữ ReadAt và cập nhật không đổi không tạo mục mới.
-   Ở Angular, kiểm tra chuông cập nhật định kỳ mỗi 60 giây, danh sách có nút
-   Làm mới, đánh dấu đã đọc, đăng xuất/đăng nhập lại và các trạng thái tải,
-   trống, lỗi. Kiểm tra HTTP status và browser console trong môi trường QA.
-
-4. Nếu có lỗi runtime nghiêm trọng, dừng tiến trình backend Development, đặt
-   $env:Notifications__Enabled = 'false' trong PowerShell chạy backend rồi khởi
-   động lại và xác minh Swagger. Kiểm tra nhánh 503 khi flag tắt bằng JWT hợp lệ
-   trên backend QA kết nối database QA.
-   Để quay về mặc định Development, bỏ override tạm thời bằng
-   Remove-Item Env:Notifications__Enabled -ErrorAction SilentlyContinue
-   và khởi động lại backend. Kiểm tra cả các override cục bộ khác nếu còn.
-   Giữ schema và migration history. Báo lỗi kèm log đã loại bỏ thông tin nhạy cảm.
-*/
-
-/*
-PHASE 2.3 — ĐỒNG BỘ DATABASE CHO ATTENDANCE
-
-Migration nền cuối: 20261201064335_AddNotifications.
-Migration đích: 20261201133748_AddAttendance, ProductVersion 9.0.2.
-Script của nhóm: database/Scripts/AddAttendance.sql.
-Chỉ triển khai vào môi trường đã được phê duyệt. Kiểm thử SQL Server live và
-triển khai QA thuộc Phase 2.4.
-
-Quy trình: Backup → Audit → Hoàn thành các migration nền nếu cần →
-AddAttendance → Verify Schema → Restart Backend → Kiểm thử Attendance.
-
-1. Xác minh instance và database, tạm dừng các tác vụ ghi vào database đích.
-   Dùng cửa sổ query mới và chạy câu SELECT ở cuối phần này để lấy ServerName
-   và DatabaseName. Tạo Full Backup COPY_ONLY, CHECKSUM theo hướng dẫn trước
-   đó. Dùng RESTORE HEADERONLY và RESTORE VERIFYONLY WITH CHECKSUM để xác minh
-   tệp backup trước khi chạy script.
-
-2. Đối chiếu schema và __EFMigrationsHistory trước khi chọn bước tiếp theo.
-   - Chưa có AddNotifications và cả ba migration nền đã khớp: áp dụng
-     AddNotifications theo quy trình Phase 1 sau khi được duyệt, rồi xác minh.
-   - Đủ bốn migration 9.0.2 và schema nền khớp: chạy riêng AddAttendance.sql.
-     Không cần chạy lại ReconcileMigrationHistory.sql hoặc AddNotifications.sql.
-   - Thiếu migration nền trong lịch sử nhưng bảng đã tồn tại: dừng và báo nhóm.
-     Chỉ dùng ReconcileMigrationHistory.sql khi trạng thái thuộc phạm vi đã audit
-     của Phase 1.2 và đã được phê duyệt riêng.
-   - Đã có AddAttendance và đúng schema: AddAttendance.sql xác minh rồi kết thúc
-     mà không tạo thêm bảng hoặc bản ghi lịch sử.
-   - Có schema nhưng thiếu migration, có migration nhưng thiếu bảng, sai phiên
-     bản hoặc có migration ngoài danh sách của script: dừng và lưu thông báo lỗi
-     cùng kết quả truy vấn metadata. Không tự sửa history hoặc ép schema.
-
-3. Khi đích đã được duyệt, mở AddAttendance.sql trong SSMS, chọn database đích
-   và điền @ExpectedInstance, @ExpectedDatabase bằng ServerName và DatabaseName
-   đã xác minh. Giá trị mặc định NULL sẽ khiến script dừng. Chạy toàn bộ file
-   trong cửa sổ query mới, không có transaction đang mở. Tài khoản triển khai
-   cần quyền xem metadata (VIEW DEFINITION) và quyền triển khai migration tại
-   database đích. Chọn một cách áp dụng migration. Quy trình nhóm dùng script
-   SQL đã review, vì vậy không chạy thêm EF database update cho cùng migration.
-
-4. Xác minh đủ năm migration với ProductVersion 9.0.2 và dbo.Attendances có
-   15 cột, PK_Attendances, hai FK enabled/trusted, năm CHECK enabled/trusted
-   và bốn index ngoài PK. FK UserId trỏ dbo.Users.Id và dùng NO_ACTION.
-   FK ShiftAssignmentId trỏ dbo.ShiftAssignments.Id và dùng SET_NULL.
-   OriginalShiftAssignmentId là duy nhất. Index IX_Attendances_UserId_Open
-   là duy nhất với filter CheckedOutAtUtc IS NULL. Index lịch sử có thứ tự
-   UserId ASC, CheckedInAtUtc DESC, Id DESC.
-   Nếu lỗi trước commit, đọc lại metadata và lịch sử để xác minh rollback.
-   Nếu mất kết nối lúc commit, xác minh bằng kết nối mới trước khi thử lại.
-
-5. Sau khi schema đã khớp, khởi động lại Backend với kết nối Development đã
-   cấu hình cho máy của thành viên và mở Angular. Attendance không cần feature
-   flag hoặc User Secrets riêng. Giữ cấu hình JWT và Notification hiện có.
-   Tại /employee/attendance, có thể xác minh trang tải được và hiển thị trạng
-   thái phù hợp với dữ liệu hiện có. Dùng database QA đã duyệt và tài khoản
-   riêng để kiểm thử các thao tác ghi:
-   - Manager phân một ca đang trong khung thời gian Check-in cho Employee.
-     Đăng nhập Employee, chọn ca nếu có nhiều lựa chọn và kiểm tra nút
-     Check-out bị vô hiệu hóa trước khi Check-in.
-   - Check-in và xác minh trang hiển thị Đã check-in cùng giờ vào từ Backend.
-     Check-out và kiểm tra giờ ra, trạng thái Đã check-out và số phút trọn vẹn.
-     Tải lại trang và kiểm tra phiên đã đóng vẫn xuất hiện trong lịch sử, nút
-     Check-out vẫn bị vô hiệu hóa đối với phiên đó.
-   - Với ca qua đêm, kiểm tra ngày giờ theo Asia/Ho_Chi_Minh, phần (+1 ngày)
-     và kết quả thời lượng sau nửa đêm.
-
-6. Mỗi Employee chỉ có một phiên đang mở. Nếu quên Check-out, phiên cũ tiếp
-   tục xuất hiện ở trang Chấm công và chặn Check-in ca kế tiếp. Employee cần
-   Check-out phiên đang mở trước, kể cả sau giờ kết thúc, sang ngày hôm sau
-   hoặc sau khi phân công đã bị gỡ. Hệ thống không tự đóng phiên.
-
-LỆNH XÁC MINH ATTENDANCE CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SAU
-
-SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
-
-SELECT MigrationId, ProductVersion
-FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
-
-DECLARE @AttendanceTableId int = OBJECT_ID(N'dbo.Attendances', N'U');
-
-SELECT c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType,
-       c.max_length, c.precision, c.scale, c.is_nullable, d.definition AS DefaultDefinition
-FROM sys.columns AS c
-LEFT JOIN sys.default_constraints AS d ON d.object_id = c.default_object_id
-WHERE c.object_id = @AttendanceTableId ORDER BY c.column_id;
-
-SELECT f.name AS ForeignKey, c.name AS SourceColumn,
-       OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
-       OBJECT_NAME(f.referenced_object_id) AS TargetTable, rc.name AS TargetColumn,
-       f.delete_referential_action_desc, f.update_referential_action_desc,
-       f.is_disabled, f.is_not_trusted
-FROM sys.foreign_keys AS f
-JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
-JOIN sys.columns AS c ON c.object_id = fc.parent_object_id AND c.column_id = fc.parent_column_id
-JOIN sys.columns AS rc ON rc.object_id = fc.referenced_object_id AND rc.column_id = fc.referenced_column_id
-WHERE f.parent_object_id = @AttendanceTableId ORDER BY f.name, fc.constraint_column_id;
-
-SELECT i.name AS IndexName, i.is_primary_key, i.is_unique, i.filter_definition,
-       c.name AS KeyColumn, ic.key_ordinal, ic.is_descending_key
-FROM sys.indexes AS i
-JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
-JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-WHERE i.object_id = @AttendanceTableId AND ic.key_ordinal > 0
-ORDER BY i.name, ic.key_ordinal;
-
-SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
-FROM sys.check_constraints
-WHERE parent_object_id = @AttendanceTableId ORDER BY name;
-*/
-
-/*
-PHASE 3.3 — ĐỒNG BỘ DATABASE CHO LEAVE REQUEST
-
-Migration nền cuối là 20261201133748_AddAttendance.
-Migration đích là 20261202021603_AddLeaveRequests, ProductVersion 9.0.2.
-Script của nhóm là database/Scripts/AddLeaveRequests.sql.
-Chỉ triển khai sau khi môi trường được phê duyệt. Phase 3.3 chuẩn bị script
-và chạy kiểm tra tĩnh. Kiểm thử SQL Server live thuộc Phase 3.4.
-
-Quy trình
-Pull code → Backup → Audit → Hoàn thành migration nền còn thiếu →
-AddLeaveRequests.sql → Xác minh → Khởi động lại Backend → Chạy Angular →
-Kiểm thử Leave Request.
-
-1. Xác minh đúng instance và database, rồi tạm dừng Backend và tác vụ ghi vào
-   database đích trước khi backup. Dùng đường dẫn được xác nhận và tên tệp mới.
-   Tạo Full Backup COPY_ONLY, CHECKSUM theo hướng dẫn trước đó. Kiểm tra
-   RESTORE HEADERONLY và RESTORE VERIFYONLY WITH CHECKSUM trước khi triển khai.
-
-2. Chạy truy vấn chỉ đọc ở cuối mục này để đối chiếu schema và lịch sử. Năm
-   migration nền phải có ProductVersion 9.0.2:
-   - 20261102064120_InitialAuthentication
-   - 20261107083846_AddShiftManagement
-   - 20261117041914_AddEmployeeProfiles
-   - 20261201064335_AddNotifications
-   - 20261201133748_AddAttendance
-
-   Chọn bước tiếp theo theo trạng thái thực tế của database:
-   - Chưa có AddNotifications, ba migration đầu và schema khớp: áp dụng script
-     AddNotifications đã duyệt, xác minh, rồi chuyển sang AddAttendance.
-   - Chưa có AddAttendance, bốn migration đầu và schema khớp: áp dụng script
-     AddAttendance đã duyệt và xác minh.
-   - Đủ năm migration nền, schema khớp và chưa có dbo.LeaveRequests: chạy riêng
-     AddLeaveRequests.sql. Bỏ qua các script nền đã xác minh.
-   - Thiếu migration history nhưng schema tương ứng đã tồn tại, hoặc history có
-     mà thiếu bảng: dừng và báo nhóm. ReconcileMigrationHistory.sql chỉ dùng khi
-     đích thuộc baseline đã audit ở Phase 1.2 và có phê duyệt riêng.
-   - Đã có AddLeaveRequests: dùng AddLeaveRequests.sql để xác minh schema và
-     lịch sử. Khi cả hai khớp, script kết thúc mà không ghi thêm lịch sử hay DDL.
-   - Schema không khớp, phiên bản sai hoặc có migration ngoài danh sách: dừng và
-     gửi kết quả metadata cùng mã lỗi cho nhóm để audit riêng.
-
-3. Mở AddLeaveRequests.sql trong một cửa sổ SSMS mới, chọn đúng database, điền
-   @ExpectedInstance và @ExpectedDatabase theo SERVERPROPERTY('ServerName') và
-   DB_NAME() đã xác minh. Giá trị mặc định NULL sẽ khiến script dừng. Chạy toàn
-   bộ file trong một phiên không có transaction mở. Tài khoản triển khai cần
-   VIEW DEFINITION và quyền thực thi migration phù hợp tại database đích.
-   Quy trình nhóm dùng SQL script đã review. Với cùng migration, chỉ dùng một
-   phương thức triển khai, SQL script hoặc dotnet ef database update.
-
-4. Sau khi script thành công, xác minh đủ sáu migration 9.0.2 và bảng mới có
-   đúng 10 cột. PK là PK_LeaveRequests (Id). FK UserId trỏ đến dbo.Users.Id,
-   dùng NO_ACTION và còn enabled/trusted. Hai CHECK enabled/trusted xác minh
-   EndTimeUtc > StartTimeUtc và Status đúng Pending/Approved/Rejected. Status
-   có DEFAULT Pending, so sánh bằng Latin1_General_100_BIN2 và kiểm tra
-   DATALENGTH là 14 hoặc 16 byte theo giá trị. Index lịch sử dùng UserId ASC,
-   CreatedAt DESC, Id DESC. Index overlap dùng UserId, Status, StartTimeUtc
-   ASC và INCLUDE EndTimeUtc. Hai index này đều non-unique, không có filter.
-   Nếu lỗi trước commit, đọc lại schema và history để xác minh rollback. Nếu
-   mất kết nối lúc commit, dùng kết nối mới để xác minh trước khi thử lại.
-
-5. Khởi động lại Backend bằng cấu hình của môi trường vừa cập nhật và chạy
-   Angular. Leave Request không cần feature flag hoặc User Secrets riêng.
-   Tiếp tục dùng cấu hình JWT, Notification và Attendance hiện có. Đăng nhập
-   Employee, mở /employee/leave-requests và kiểm tra lịch sử cá nhân. Chỉ gửi
-   yêu cầu thử trên QA đã duyệt. Nhập giờ bắt đầu, giờ kết thúc và lý do, gửi
-   một lần rồi xác minh yêu cầu Chờ duyệt và vẫn xuất hiện sau khi reload.
-   Đối chiếu UTC trong API với thời gian Asia/Ho_Chi_Minh trên giao diện.
-
-KẾ HOẠCH KIỂM THỬ LIVE PHASE 3.4
-
-- Chuẩn bị SQL Server QA cách ly có đủ năm migration nền, backup đã xác minh,
-  hai tài khoản Employee, một Manager và một Admin để kiểm tra quyền. Áp dụng
-  duy nhất AddLeaveRequests và dùng dữ liệu QA riêng cho các thao tác ghi.
-- Các service Angular hiện có URL tuyệt đối trỏ tới localhost:7075, gồm
-  Authentication. Khi chạy QA trên cổng riêng, phục vụ bản build QA qua proxy
-  loopback và chuyển các URL API đó sang Backend QA trong bản phục vụ kiểm thử.
-  Xác minh đích request trong Chrome Network trước khi đăng nhập bằng tài khoản QA.
-- Database: xác minh bảng, PK và FK enforcement, NO_ACTION, DEFAULT Pending và
-  cả hai CHECK. Thử trạng thái sai hoa thường, dư dấu cách, giá trị ngoài hợp
-  đồng và khoảng kết thúc bằng hoặc trước bắt đầu. Kiểm tra UTC round-trip.
-  Chạy lại script để kiểm tra idempotency. Kiểm tra sai đích, trùng tên đối
-  tượng, schema/history lệch và rollback có kiểm soát trên bản QA riêng.
-  Đối chiếu số bản ghi nghiệp vụ nền trước và sau.
-- Concurrent requests: thử hai yêu cầu giống nhau, chồng lấn và rời nhau của
-  cùng Employee, rồi thử hai Employee gửi cùng lúc. Kiểm tra lock timeout,
-  cancellation, rollback, giải phóng khóa sau commit và rollback, và trường
-  hợp thời điểm bắt đầu vừa qua trong lúc chờ khóa. Xác minh quyền thực thi
-  sp_getapplock bằng tài khoản kết nối của ứng dụng QA, không cấp thêm quyền.
-  Chỉ overlap thực sự trả 409. Lock timeout/lỗi khóa tạm thời trả 503 theo
-  hợp đồng. Các khoảng Pending/Approved của cùng Employee phải rời nhau.
-- API và Chrome: kiểm tra JWT, quyền Employee còn hoạt động, quyền truy cập cá
-  nhân với hai tài khoản, ba trường bắt buộc, lý do quá dài, khoảng giờ không
-  hợp lệ, nghỉ hồi tố, Pending, reload, phân trang, 409, 503 và mất phản hồi
-  sau commit. Kiểm tra màn hình desktop 1366 px, mobile 390 px và giờ Việt Nam
-  khi trình duyệt đặt múi giờ khác.
-- Regression live: Authentication và Authorization, Shift Management, Shift
-  Assignment, Notification, Attendance Check-in, Check-out và History.
-
-Deployment lock dùng chung với các script baseline. Business lock dùng
-namespace HRShiftManagement:LeaveRequest:<UserId>. CHECK chỉ xác minh từng
-hàng. Mọi luồng ghi có thể tạo khoảng nghỉ chồng lấn phải dùng chung business
-lock theo Employee trong transaction đang ghi.
-
-LỆNH XÁC MINH LEAVE REQUEST CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SAU
-
-SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
-
-SELECT MigrationId, ProductVersion
-FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
-
-DECLARE @LeaveRequestTableId int = OBJECT_ID(N'dbo.LeaveRequests', N'U');
-SELECT @LeaveRequestTableId AS LeaveRequestObjectId;
-
-SELECT c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType,
-       c.max_length AS MaxLengthBytes, c.precision, c.scale, c.is_nullable,
-       c.collation_name, d.definition AS DefaultDefinition
-FROM sys.columns AS c
-LEFT JOIN sys.default_constraints AS d ON d.object_id = c.default_object_id
-WHERE c.object_id = @LeaveRequestTableId ORDER BY c.column_id;
-
-SELECT f.name AS ForeignKey, COL_NAME(fc.parent_object_id, fc.parent_column_id) AS SourceColumn,
+BÀN GIAO TEAM — ĐỒNG BỘ SQL SERVER DEVELOPMENT
+Notification · Attendance · Leave Request · Shift Change Request
+
+Đọc file này từ đầu đến cuối. Đây là hướng dẫn, không chạy toàn bộ file trong
+SSMS. Các script triển khai nằm trong database/Scripts. Các đoạn SQL cũ dùng
+để tạo bảng thủ công có thể tra trong lịch sử Git của file này.
+
+Luồng thực hiện
+Pull code → xác minh đích và audit → tạm dừng tác vụ ghi → backup Full và
+xác minh → chạy từng script còn thiếu → kiểm tra schema → khởi động lại ứng
+dụng → kiểm thử bốn chức năng.
+
+1. PULL CODE VÀ XÁC MINH DATABASE ĐÍCH
+
+- Cập nhật nhánh mà nhóm công bố cho đợt bàn giao. Từ một working tree sạch,
+  dùng git pull --ff-only trên nhánh đó. Nếu pull báo nhánh phân kỳ hoặc còn
+  thay đổi cục bộ, xử lý với nhóm trước khi cập nhật database.
+- Kiểm tra nhánh đã có đủ năm file trong database/Scripts, bảy migration EF
+  Core kèm Designer và ApplicationDbContextModelSnapshot.cs. Nếu thiếu file,
+  xác nhận lại nhánh hoặc commit bàn giao trước khi thao tác SQL Server.
+- Mở SSMS, kết nối instance Development của bạn và chọn đúng database trong
+  danh sách trên cửa sổ query. Database mặc định của dự án là
+  HRShiftManagementDb. Việc có nhiều instance cùng tên database là bình
+  thường, nên cần kiểm tra cả hai giá trị bên dưới và đối chiếu với cấu hình
+  kết nối thực tế của Backend theo mục 6.
+- SQL Server 2022 là phiên bản đã có bằng chứng triển khai. Nếu máy dùng
+  phiên bản cũ hơn, xác nhận tương thích trước khi cập nhật. Các script mới
+  dùng catalog metadata, cú pháp TRIM và filtered indexes.
+- Chạy riêng khối SELECT này. Sao chép ServerName và DatabaseName từ kết quả.
+  Database Development phải ONLINE và READ_WRITE trước khi triển khai.
+
+SELECT CONVERT(sysname, SERVERPROPERTY(N'ServerName')) AS ServerName,
+       DB_NAME() AS DatabaseName,
+       CONVERT(nvarchar(128), SERVERPROPERTY(N'ProductVersion')) AS SqlServerVersion,
+       DATABASEPROPERTYEX(DB_NAME(), N'Status') AS DatabaseStatus,
+       DATABASEPROPERTYEX(DB_NAME(), N'Updateability') AS Updateability,
+       CONVERT(nvarchar(4000), SERVERPROPERTY(N'InstanceDefaultBackupPath')) AS BackupDirectory;
+
+2. AUDIT CHỈ ĐỌC VÀ CHỌN KỊCH BẢN
+
+Chạy riêng khối kiểm tra lịch sử. Đối chiếu ID theo thứ tự và ProductVersion
+của từng dòng. Số dòng chỉ dùng để chọn luồng sau khi ID và schema đã khớp.
+
+IF OBJECT_ID(N'dbo.__EFMigrationsHistory', N'U') IS NULL
+    SELECT N'Thiếu dbo.__EFMigrationsHistory hoặc chưa có quyền xem metadata.' AS AuditResult;
+ELSE
+    EXEC sys.sp_executesql N'
+        SELECT MigrationId, ProductVersion
+        FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;';
+
+Lịch sử mong đợi, tất cả ProductVersion 9.0.2
+  #1  20261102064120_InitialAuthentication
+  #2  20261107083846_AddShiftManagement
+  #3  20261117041914_AddEmployeeProfiles
+  #4  20261201064335_AddNotifications
+  #5  20261201133748_AddAttendance
+  #6  20261202021603_AddLeaveRequests
+  #7  20261202090215_AddShiftChangeRequests
+
+- Sau #3, baseline gồm dbo.__EFMigrationsHistory, dbo.Users, dbo.RefreshTokens,
+  dbo.Shifts, dbo.ShiftAssignments và dbo.EmployeeProfiles.
+- #4 thêm dbo.Notifications. #5 thêm dbo.Attendances. #6 thêm
+  dbo.LeaveRequests. #7 thêm dbo.ShiftChangeRequests.
+- Dùng truy vấn ở mục 5 để đối chiếu các bảng đã tồn tại và metadata của
+  module. Bảng của migration chưa ghi nhận phải chưa tồn tại. Dừng nếu
+  thấy đối tượng trùng tên, định nghĩa khác hoặc constraint bị vô hiệu hóa.
+
+Migration hợp lệ đã có       | Script cần chạy theo thứ tự
+3 — từ #1 đến #3             | AddNotifications.sql → AddAttendance.sql
+                             | → AddLeaveRequests.sql → AddShiftChangeRequests.sql
+4 — từ #1 đến #4             | AddAttendance.sql → AddLeaveRequests.sql
+                             | → AddShiftChangeRequests.sql
+5 — từ #1 đến #5             | AddLeaveRequests.sql → AddShiftChangeRequests.sql
+6 — từ #1 đến #6             | AddShiftChangeRequests.sql
+7 — từ #1 đến #7             | Chỉ xác minh schema và thử ứng dụng
+
+Nếu có dưới ba migration, thiếu bảng hoặc lịch sử lệch
+
+- Database trống hoặc thật sự thiếu schema nền cần quy trình khởi tạo hoặc
+  cập nhật baseline riêng của nhóm. Các script tính năng không tạo baseline.
+  database/HRShiftManagement.sql là tài liệu SQL Authentication lịch sử,
+  không phải gói cập nhật từ một database đang sử dụng lên đủ bảy migration.
+- ReconcileMigrationHistory.sql chỉ dành cho baseline cũ đã được nhóm audit
+  và duyệt riêng. Baseline đó đã có đủ sáu bảng nền, không có bảng tính năng
+  hoặc bảng dư, có #1, chưa có #3 và có thể đã có #2. Mọi dòng phải là 9.0.2.
+  Script chỉ nhận tên PK/FK EmployeeProfiles đã audit hoặc tên chuẩn EF.
+  Tên chuẩn là PK_EmployeeProfiles và FK_EmployeeProfiles_Users_UserId. Tên
+  cũ được script chấp nhận chính xác là PK__Employee__3214EC070153972C và
+  FK_EmployeeProfiles_Users. SQL Server có thể sinh hậu tố PK khác trên máy
+  khác. Trường hợp đó cần audit riêng, giữ nguyên các tên mà script kiểm tra.
+- Đối chiếu cấu trúc từng cột, PK, FK, CHECK, index, dữ liệu vi phạm và các SQL
+  module hoặc tác vụ phụ thuộc tên cũ trước khi xin duyệt reconciliation.
+  Script có thể đổi tên đúng hai constraint và bổ sung đúng hai history ID
+  còn thiếu. Nếu #3 đã có nhưng constraint sai tên, script sẽ dừng. Với
+  baseline đã đồng bộ và với database có từ #4 trở đi, bỏ qua bước này.
+- Dừng nếu history thiếu giữa chuỗi, có ID ngoài danh sách, ProductVersion
+  khác, có bảng nhưng thiếu history, có history nhưng thiếu bảng, thiếu quyền
+  đọc metadata hoặc thấy schema lệch. Gửi nhóm kết quả SELECT, tên/mã lỗi và
+  commit đang dùng. Giữ nguyên history, bảng và dữ liệu để nhóm đối chiếu.
+- Khi script lỗi hoặc mất kết nối lúc commit, mở kết nối mới vào đúng đích,
+  xem lại history và schema trước khi quyết định làm tiếp. Nếu cả bảng và
+  history đã có và đã xác minh tương ứng, chuyển sang mục tiếp theo. Nếu cả
+  hai đều chưa có, tìm nguyên nhân trước khi chạy lại. Nếu chỉ có một trong
+  hai hoặc schema lệch, dừng. Việc restore cần được phê duyệt riêng.
+
+3. TẠO VÀ XÁC MINH FULL BACKUP
+
+Với kịch bản chỉ xác minh đủ bảy migration, không có bước triển khai phải
+backup trong runbook này. Nếu cần ghi schema hoặc history, tạm dừng Backend
+và mọi tác vụ có thể ghi vào database trong cửa sổ bảo trì. Giữ trạng thái
+này cho đến hết mục 5. Chạy lại audit nếu database đã thay đổi sau lần đọc.
+
+- Dùng BackupDirectory ở mục 1 hoặc thư mục được người quản lý SQL Server
+  xác nhận. Đường dẫn là trên máy chạy SQL Server. Tài khoản dịch vụ SQL
+  Server cần quyền ghi/đọc thư mục, còn tài khoản SSMS cần quyền phù hợp để
+  backup và xác minh. Nếu thiếu quyền, nhờ người phụ trách thực hiện.
+- Dùng một đường dẫn .bak chưa tồn tại, gồm tên database, thời gian và hậu
+  tố riêng. SQL bên dưới kiểm tra đích và file trước khi backup.
+- Trong SSMS, chọn đúng đích rồi thay ba giá trị NULL bằng chuỗi N'...' lấy
+  từ bước audit và đường dẫn backup. Chạy khối này riêng.
+
+DECLARE @ExpectedServer sysname = NULL;      -- ServerName của máy bạn
+DECLARE @ExpectedDatabase sysname = NULL;    -- DatabaseName đã audit
+DECLARE @BackupPath nvarchar(4000) = NULL;   -- Đường dẫn đầy đủ của tệp .bak mới
+
+IF @@TRANCOUNT <> 0
+    THROW 50001, N'Hãy mở query mới không có transaction.', 1;
+
+IF @ExpectedServer IS NULL OR @ExpectedDatabase IS NULL
+   OR DB_ID() <= 4
+   OR ISNULL(CONVERT(sysname, SERVERPROPERTY(N'ServerName')), N'')
+        COLLATE Latin1_General_100_BIN2 <> @ExpectedServer COLLATE Latin1_General_100_BIN2
+   OR DB_NAME() COLLATE Latin1_General_100_BIN2 <> @ExpectedDatabase COLLATE Latin1_General_100_BIN2
+    THROW 50002, N'Đích backup chưa được xác minh.', 1;
+
+IF NULLIF(TRIM(@BackupPath), N'') IS NULL
+   OR NOT EXISTS (
+       SELECT 1 FROM sys.dm_os_file_exists(@BackupPath)
+       WHERE file_exists = 0 AND file_is_a_directory = 0 AND parent_directory_exists = 1
+   )
+    THROW 50003, N'Tệp backup đã tồn tại hoặc thư mục không hợp lệ.', 1;
+
+BACKUP DATABASE @ExpectedDatabase TO DISK = @BackupPath
+WITH COPY_ONLY, CHECKSUM, NOINIT, STATS = 10;
+
+Trong query riêng, điền đường dẫn của đúng tệp vừa tạo. Chạy hai lệnh này để
+xác minh. Với một tệp mới, backup set phải có Position 1.
+
+DECLARE @BackupPath nvarchar(4000) = NULL;   -- Đường dẫn đầy đủ của tệp vừa tạo
+IF NULLIF(TRIM(@BackupPath), N'') IS NULL
+    THROW 50004, N'Hãy điền tệp backup cần xác minh.', 1;
+RESTORE HEADERONLY FROM DISK = @BackupPath;
+RESTORE VERIFYONLY FROM DISK = @BackupPath WITH FILE = 1, CHECKSUM;
+
+Kiểm tra HEADERONLY trả đúng DatabaseName, BackupType = 1, Position = 1,
+IsCopyOnly = 1, HasBackupChecksums = 1, IsDamaged = 0 và thời gian đúng với
+lượt vừa chạy. VERIFYONLY phải hoàn tất thành công. Ghi lại đường dẫn,
+BackupStartDate, BackupFinishDate và kết quả xác minh. Dừng nếu bất kỳ bước
+nào thất bại. VERIFYONLY kiểm tra khả năng đọc và checksum của backup,
+không thực hiện khôi phục database.
+
+Nếu vừa chạy reconciliation, audit lại đủ #1 đến #3 rồi tạo và xác minh
+một Full Backup mới trước khi chạy AddNotifications.sql.
+
+4. CHẠY SCRIPT CÒN THIẾU TRONG SSMS
+
+- Sau khi có backup đã xác minh, mở từng file .sql đúng thứ tự ở mục 2,
+  mỗi file trong cửa sổ query mới. So sánh lại ServerName và DatabaseName
+  của chính cửa sổ đó. Chạy toàn bộ file từ SET/DECLARE đến GO cuối,
+  không chọn riêng đoạn DDL hoặc đoạn INSERT history.
+- ReconcileMigrationHistory.sql chỉ chạy khi đã được duyệt riêng. Điền
+  @ExpectedServer bằng ServerName đã audit và @ExpectedDatabase bằng
+  DatabaseName. Chỉ chỉnh hai giá trị đích trong bản mở ở SSMS.
+- AddNotifications.sql không cố định instance. Guard hiện so sánh DB_NAME()
+  với N'HRShiftManagementDb'. Giữ giá trị đó nếu database đúng tên mặc
+  định. Nếu database có tên khác, trong bản mở ở SSMS chỉ đổi literal
+  N'HRShiftManagementDb' trong điều kiện IF DB_NAME() thành tên đã audit.
+  Giữ điều kiện kiểm tra. Xác minh instance bằng SELECT ở mục 1 trong chính
+  cửa sổ này vì script chưa có tham số ExpectedInstance.
+- AddAttendance.sql, AddLeaveRequests.sql và AddShiftChangeRequests.sql
+  có @ExpectedInstance và @ExpectedDatabase mặc định NULL. Điền hai giá
+  trị đúng theo SELECT ở mục 1 vào phần đầu mỗi file. Với named instance,
+  giữ đầy đủ tên, gồm cả phần sau dấu gạch chéo ngược nếu có. Dùng giá trị
+  SQL Server trả về thay cho bí danh dùng khi kết nối.
+- Script chạy trong transaction và dùng cùng khóa triển khai theo database.
+  Chạy tuần tự, đọc thông báo kết quả, rồi kiểm tra lại history và module mới
+  theo mục 5 sau mỗi script. Tài khoản triển khai cần quyền đọc metadata và
+  các quyền DDL/ghi history phù hợp. Nhờ người phụ trách nếu thiếu quyền.
+- Trong quy trình này dùng SQL script để áp dụng từng migration. Với mỗi
+  migration đã áp dụng bằng SQL, bỏ qua dotnet ef database update cho
+  migration đó. Bỏ qua mọi script có history và schema đã được xác minh.
+
+Kiểm tra tính chạy lại dựa trên code và bằng chứng có sẵn
+
+- ReconcileMigrationHistory có nhánh chỉ xác minh khi cả ba history và
+  constraint đã chuẩn. Nhánh này giới hạn ở baseline ba migration.
+- AddNotifications có nhánh chỉ xác minh khi bảng và history Notification đã
+  khớp. Script cũ kiểm tra sự hiện diện của ID nền, vì vậy vẫn phải so sánh
+  toàn bộ danh sách ID và ProductVersion ở mục 2 trước khi chạy.
+- AddAttendance, AddLeaveRequests và AddShiftChangeRequests đối chiếu history,
+  metadata và thoát trước DDL nếu migration đích đã đầy đủ. Mỗi script áp
+  dụng cho baseline ngay trước nó hoặc trạng thái vừa triển khai của chính
+  nó. Nếu history đã có migration mới hơn, dùng audit SELECT để xác minh.
+- Bằng chứng Phase 4.4 xác nhận chạy lại AddShiftChangeRequests trên SQL
+  Server Development trả nhánh đã đồng bộ. Object ID, schema, history và dữ
+  liệu giữ nguyên. Với bốn script còn lại, mô tả nhánh chạy lại ở trên dựa
+  vào audit source. Đợt bàn giao này không thực thi thêm SQL trên database.
+
+5. XÁC MINH SCHEMA SAU MỖI BƯỚC
+
+Chạy lại SELECT history ở mục 2. Mỗi bước thành công phải thêm đúng một ID
+và ProductVersion 9.0.2. Bước reconciliation được duyệt là ngoại lệ, sau
+đó phải khớp đúng chuỗi #1 đến #3. Đối chiếu số lượng bản ghi nền nếu đã
+ghi nhận trước cập nhật. Giữ Backend dừng đến khi hoàn tất hậu kiểm.
+
+Chạy riêng khối dưới đây để xem kích thước schema của các bảng dự án.
+Columns là số cột, NonPkIndexes là số index ngoài PK.
+
+SELECT s.name AS SchemaName, t.name AS TableName,
+       (SELECT COUNT(*) FROM sys.columns c WHERE c.object_id = t.object_id) AS Columns,
+       (SELECT COUNT(*) FROM sys.key_constraints k
+        WHERE k.parent_object_id = t.object_id AND k.type = N'PK') AS PrimaryKeys,
+       (SELECT COUNT(*) FROM sys.indexes i
+        WHERE i.object_id = t.object_id AND i.index_id > 0 AND i.is_primary_key = 0) AS NonPkIndexes,
+       (SELECT COUNT(*) FROM sys.foreign_keys f WHERE f.parent_object_id = t.object_id) AS ForeignKeys,
+       (SELECT COUNT(*) FROM sys.check_constraints c WHERE c.parent_object_id = t.object_id) AS Checks
+FROM sys.tables t
+JOIN sys.schemas s ON s.schema_id = t.schema_id
+WHERE t.is_ms_shipped = 0
+ORDER BY s.name, t.name;
+
+Kỳ vọng cho các bảng thuộc dự án
+  Bảng dbo             | Cột | PK | Index ngoài PK | FK | CHECK
+  Notifications        |  15 |  1 |              2 |  1 |     2
+  Attendances          |  15 |  1 |              4 |  2 |     5
+  LeaveRequests        |  10 |  1 |              2 |  1 |     2
+  ShiftChangeRequests  |  14 |  1 |              3 |  2 |     3
+
+Tổng số đối tượng của dự án, gồm cả dbo.__EFMigrationsHistory
+  Migration | Bảng | Cột | PK và index | FK | CHECK
+        3   |    6 |  59 |          14 |  4 |     2
+        4   |    7 |  74 |          17 |  5 |     4
+        5   |    8 |  89 |          22 |  7 |     9
+        6   |    9 |  99 |          25 |  8 |    11
+        7   |   10 | 113 |          29 | 10 |    14
+
+Đây là các số kiểm tra nhanh. Nếu khớp, vẫn đối chiếu tên và định nghĩa của
+các đối tượng. Nếu có bảng riêng ngoài dự án, báo nhóm để xác định phạm vi.
+
+Các điểm cần kiểm tra thêm qua Object Explorer của SSMS hoặc truy vấn dưới
+đây. Mở lại metadata sau mỗi lần chạy và đối chiếu định nghĩa với script.
+- FK và CHECK của các bảng mới phải enabled và trusted. Các FK tới Users
+  dùng NO ACTION.
+- Notifications có default IsRead = 0 và filtered index Unread trên IsRead.
+- Attendances có FK ShiftAssignmentId dùng SET NULL, unique index trên
+  OriginalShiftAssignmentId và unique index phiên mở lọc CheckedOutAtUtc IS NULL.
+- LeaveRequests có default Status = Pending và hai CHECK cho khoảng thời
+  gian và tập trạng thái.
+- ShiftChangeRequests có default Status = Pending, FK ShiftAssignmentId dùng
+  SET NULL, OriginalShiftAssignmentId không phải FK và unique filtered index
+  IX_ShiftChangeRequests_OriginalShiftAssignmentId_Active trên ID gốc cho
+  Pending và Approved.
+
+SELECT OBJECT_NAME(c.object_id) AS TableName, c.name AS ColumnName,
+       TYPE_NAME(c.user_type_id) AS DataType, c.max_length, c.precision, c.scale,
+       c.is_nullable, d.definition AS DefaultDefinition
+FROM sys.columns c
+LEFT JOIN sys.default_constraints d ON d.object_id = c.default_object_id
+WHERE c.object_id IN (OBJECT_ID(N'dbo.Notifications'), OBJECT_ID(N'dbo.Attendances'),
+                      OBJECT_ID(N'dbo.LeaveRequests'), OBJECT_ID(N'dbo.ShiftChangeRequests'))
+ORDER BY TableName, c.column_id;
+
+SELECT OBJECT_NAME(f.parent_object_id) AS TableName, f.name AS ForeignKeyName,
+       COL_NAME(fc.parent_object_id, fc.parent_column_id) AS SourceColumn,
        OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
        OBJECT_NAME(f.referenced_object_id) AS TargetTable,
        COL_NAME(fc.referenced_object_id, fc.referenced_column_id) AS TargetColumn,
-       f.delete_referential_action_desc, f.update_referential_action_desc,
-       f.is_disabled, f.is_not_trusted
-FROM sys.foreign_keys AS f
-JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
-WHERE f.parent_object_id = @LeaveRequestTableId ORDER BY f.name, fc.constraint_column_id;
+       f.delete_referential_action_desc, f.is_disabled, f.is_not_trusted
+FROM sys.foreign_keys f
+JOIN sys.foreign_key_columns fc ON fc.constraint_object_id = f.object_id
+WHERE f.parent_object_id IN (OBJECT_ID(N'dbo.Notifications'), OBJECT_ID(N'dbo.Attendances'),
+                             OBJECT_ID(N'dbo.LeaveRequests'), OBJECT_ID(N'dbo.ShiftChangeRequests'))
+ORDER BY TableName, f.name, fc.constraint_column_id;
 
-SELECT i.name AS IndexName, i.is_primary_key, i.is_unique, i.filter_definition,
+SELECT OBJECT_NAME(c.parent_object_id) AS TableName, c.name AS CheckName,
+       c.definition, c.is_disabled, c.is_not_trusted
+FROM sys.check_constraints c
+WHERE c.parent_object_id IN (OBJECT_ID(N'dbo.Notifications'), OBJECT_ID(N'dbo.Attendances'),
+                             OBJECT_ID(N'dbo.LeaveRequests'), OBJECT_ID(N'dbo.ShiftChangeRequests'))
+ORDER BY TableName, c.name;
+
+SELECT OBJECT_NAME(i.object_id) AS TableName, i.name AS IndexName,
+       i.is_primary_key, i.is_unique, i.is_disabled, i.filter_definition,
        COL_NAME(ic.object_id, ic.column_id) AS ColumnName, ic.key_ordinal,
        ic.is_descending_key, ic.is_included_column
-FROM sys.indexes AS i
-JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
-WHERE i.object_id = @LeaveRequestTableId
-ORDER BY i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id;
+FROM sys.indexes i
+JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+WHERE i.index_id > 0
+  AND i.object_id IN (OBJECT_ID(N'dbo.Notifications'), OBJECT_ID(N'dbo.Attendances'),
+                      OBJECT_ID(N'dbo.LeaveRequests'), OBJECT_ID(N'dbo.ShiftChangeRequests'))
+ORDER BY TableName, i.name, ic.key_ordinal, ic.index_column_id;
 
-SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
-FROM sys.check_constraints
-WHERE parent_object_id = @LeaveRequestTableId ORDER BY name;
-*/
+6. CẤU HÌNH VÀ KHỞI ĐỘNG LẠI ỨNG DỤNG
 
-/*
-PHASE 4.4 — ĐỒNG BỘ DATABASE DEVELOPMENT CHO YÊU CẦU ĐỔI CA
+1) Kết nối Backend
+   - ConnectionStrings:DefaultConnection trong appsettings.json hiện là
+     cấu hình mặc định của máy phát triển dự án. Ghi đè trên máy bạn để trỏ
+     đúng database đã audit. Dùng Development User Secrets hoặc biến môi
+     trường ConnectionStrings__DefaultConnection cho tiến trình Backend.
+     Kiểm tra biến môi trường cũ vì nó có thể ưu tiên hơn User Secrets.
+   - Ví dụ từ thư mục gốc repo với Windows Authentication. Thay các giá trị
+     trong dấu ngoặc nhọn bằng thông tin của máy bạn trước khi chạy.
 
-Script của nhóm là database/Scripts/AddShiftChangeRequests.sql.
-Migration nền cuối là 20261202021603_AddLeaveRequests.
-Migration đích là 20261202090215_AddShiftChangeRequests, ProductVersion 9.0.2.
-Quy trình nhóm dùng database Development của từng thành viên. Pull code,
-backup Development, audit, áp dụng các SQL script còn thiếu theo thứ tự,
-xác minh schema, khởi động lại backend và Angular, rồi kiểm thử chức năng.
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=<Instance của bạn>;Database=<DatabaseName của bạn>;Integrated Security=True;" --project src/Backend/HRShiftManagement.API
 
-1. Pull code. Mở cửa sổ truy vấn mới trên instance và database đã duyệt.
-   Xác minh ServerName và DatabaseName bằng truy vấn cuối mục này. Tạm dừng
-   backend và tác vụ ghi trên database đích. Tạo Full Backup COPY_ONLY và
-   CHECKSUM vào file mới đã duyệt. Kiểm tra RESTORE HEADERONLY và RESTORE
-   VERIFYONLY WITH CHECKSUM, rồi đối chiếu tên database và ghi lại kết quả.
-   Dừng nếu chưa xác minh được backup.
+   - Dùng thiết lập chứng chỉ SQL Server phù hợp với máy và cấu hình đăng
+     nhập JWT Development hiện có. JwtSettings:SecretKey thuộc cấu hình
+     authentication của ứng dụng. Giữ secret ngoài Git và tránh ghi chuỗi
+     kết nối có mật khẩu vào log hoặc tài liệu.
 
-2. Audit migration history và schema trước khi cập nhật. Sáu migration nền
-   dưới đây đều có ProductVersion 9.0.2.
+2) Notification
+   - appsettings.json mặc định Notifications:Enabled = false.
+     appsettings.Development.json mặc định Notifications:Enabled = true.
+   - Profile https trong launchSettings.json dùng Development. Nếu API
+     Notification trả 503 với nội dung “Thông báo chưa được kích hoạt”,
+     kiểm tra môi trường đang chạy, biến Notifications__Enabled và khóa
+     Notifications:Enabled trong Development User Secrets. Cấu hình ghi đè
+     có thể thắng giá trị mặc định; bỏ hoặc sửa đúng override cục bộ khi cần.
+   - Attendance, Leave Request và Shift Change Request không cần feature
+     flag hoặc User Secrets riêng.
 
-   - 20261102064120_InitialAuthentication
-   - 20261107083846_AddShiftManagement
-   - 20261117041914_AddEmployeeProfiles
-   - 20261201064335_AddNotifications
-   - 20261201133748_AddAttendance
-   - 20261202021603_AddLeaveRequests
+3) Khởi động
+   - Trong Visual Studio, chọn HRShiftManagement.API và profile https,
+     rồi chạy Backend tại https://localhost:7075. Hoặc chạy từ gốc repo.
 
-   Xử lý theo trạng thái thực tế của database.
+dotnet run --project src/Backend/HRShiftManagement.API --launch-profile https
 
-   - Thiếu ba migration đầu: đối chiếu mục baseline và reconciliation ở trên.
-     Database mới hoặc thiếu schema cần quy trình baseline được duyệt riêng.
-     Chỉ xem xét reconciliation khi schema nền đã được xác minh và còn lệch
-     đúng phạm vi tên constraint và history được duyệt.
-   - Thiếu AddNotifications và ba migration đầu đã khớp: dùng script
-     AddNotifications.sql đã duyệt và hậu kiểm.
-   - Thiếu AddAttendance và bốn migration đầu đã khớp: dùng AddAttendance.sql
-     đã duyệt và hậu kiểm.
-   - Thiếu AddLeaveRequests và năm migration đầu đã khớp: dùng
-     AddLeaveRequests.sql đã duyệt và hậu kiểm.
-   - Đủ sáu migration nền, schema khớp và chưa có bảng mới: dùng
-     AddShiftChangeRequests.sql.
-   - Đã có migration đích và schema tương ứng: script đi qua nhánh xác minh.
-   - Có schema hoặc history lệch, ProductVersion sai, migration lạ hoặc trùng
-     tên đối tượng: dừng và audit. Giữ nguyên bảng, dữ liệu và history.
+   - Mở terminal khác tại src/Frontend/hr-shift-management-ui. Nếu cần
+     cài lại dependencies theo package-lock.json, chạy npm ci. Chạy npm
+     start và mở http://localhost:4200. Đây là origin Backend cho phép
+     theo cấu hình hiện tại. Đăng nhập bằng tài khoản Development của bạn.
 
-   Mỗi migration chỉ dùng một phương thức triển khai đã duyệt. Với quy trình
-   này dùng SQL script và xác minh lần lượt từng baseline trước khi đi tiếp.
+7. KIỂM THỬ NHANH BỐN CHỨC NĂNG
 
-3. Mở AddShiftChangeRequests.sql trong SSMS, chọn lại database đích rồi điền
-   @ExpectedInstance và @ExpectedDatabase theo kết quả đã xác minh. Tài khoản
-   triển khai cần VIEW DEFINITION cùng quyền DDL và quyền ghi migration history
-   phù hợp. Chạy toàn bộ file một lần và lưu kết quả. Nếu script báo lỗi hoặc
-   mất phản hồi, kiểm tra schema và history bằng kết nối mới trước khi chạy lại.
+Dùng tài khoản Employee của bạn để kiểm tra các GET trước. Chỉ gửi thao
+tác ghi thật khi dữ liệu phù hợp và bạn được phép. Mở Chrome DevTools →
+Network để kiểm tra mã HTTP. Dữ liệu rỗng có thể là kết quả hợp lệ.
 
-4. Xác minh đủ bảy migration 9.0.2. dbo.ShiftChangeRequests có 14 cột,
-   một PK, hai FK enabled/trusted, ba CHECK enabled/trusted và ba index ngoài
-   PK. Status mặc định Pending. ShiftAssignmentId có thể NULL và FK dùng
-   SET NULL. OriginalShiftAssignmentId giữ ID gốc. Unique index trên ID gốc
-   áp dụng cho cả Pending và Approved. History dùng UserId tăng dần, còn
-   CreatedAt và Id giảm dần.
+- Notification — Mở Thông báo và kiểm tra GET /api/notifications cùng
+  GET /api/notifications/unread-count trả 200. Khi có phân ca được phép,
+  kiểm tra Employee nhận thông báo, badge tăng và giảm khi đánh dấu đọc.
+  Thao tác PATCH một mục hoặc tất cả thành công trả 204.
+- Attendance — Mở Chấm công. GET /api/attendance/me và
+  /api/attendance/me/history phải trả 200. Khi có ca đủ điều kiện và thao
+  tác được phép, Check-in trả 201, Check-out trả 200. Kiểm tra giờ vào,
+  giờ ra và thời lượng trong lịch sử. Ca qua đêm dùng ngày bắt đầu ca.
+- Leave Request — Mở Nghỉ phép. GET /api/leave-requests/me trả 200.
+  Khi được phép tạo yêu cầu thật, chọn khoảng thời gian hợp lệ và lý do,
+  xác nhận POST trả 201 và lịch sử hiển thị Chờ duyệt sau khi tải lại.
+- Shift Change Request — Mở Đổi ca. GET /api/my-schedule và
+  GET /api/shift-change-requests/me trả 200 với phiên Employee. Chọn ca
+  đã được phân công và chưa bắt đầu, nhập lý do rồi gửi nếu được phép.
+  Xác nhận POST trả 201, form được đặt lại và yêu cầu Chờ duyệt vẫn xuất
+  hiện trong lịch sử sau khi tải lại trang.
+- Nếu gặp 401/403, kiểm tra phiên và role. Nếu có 500 hoặc SQL error 208,
+  kiểm tra Backend đang trỏ đúng database và bảng có khớp history.
+  Nếu mất phản hồi sau POST, kiểm tra lịch sử trước khi gửi lại.
 
-5. Khởi động lại backend và chạy Angular theo cấu hình dự án. Yêu cầu đổi ca
-   dùng authentication hiện có và tự hoạt động khi schema sẵn sàng. Thành viên
-   dùng User Secrets hiện có của dự án nếu cần chạy backend. Không có feature
-   flag hoặc User Secrets riêng cho đổi ca. Giữ cấu hình Notification hiện có.
-   Đăng nhập Employee, mở Nghỉ phép & đổi ca, vào tab Đổi ca, chọn tuần và ca
-   được phân công chưa bắt đầu, nhập lý do hợp lệ và chỉ gửi nếu muốn tạo yêu
-   cầu thật. Kiểm tra POST trả 201, form được đặt lại và yêu cầu Chờ duyệt
-   còn xuất hiện trong lịch sử sau khi tải lại trang. Trong Chrome Network,
-   kiểm tra GET /api/my-schedule, GET /api/leave-requests/me và
-   GET /api/shift-change-requests/me trả 200 với phiên Employee.
+8. FILES CẦN CÓ TRÊN NHÁNH GITHUB BÀN GIAO
 
-KỊCH BẢN QA HOÃN TRONG PHASE 4.4
-
-Các bước dưới đây chỉ áp dụng nếu một đợt QA riêng được phê duyệt.
-Quy trình cập nhật Development ở trên không yêu cầu tạo database QA.
-
-1. Chuẩn bị SQL Server QA cách ly có đúng sáu migration nền. Xác minh chuỗi
-   kết nối của backend QA và mọi đích Angular trước khi đăng nhập, kể cả proxy
-   loopback và URL tuyệt đối. Dùng cổng riêng cho backend và Angular để tránh
-   chuyển tiếp request đến Development tại 7075 hoặc frontend tại 4200.
-2. Chuẩn bị hai Employee hoạt động, một Employee bị khóa, một Manager và một
-   Admin. Tạo ca thường và ca qua đêm, ca tương lai, đang chạy, đã kết thúc,
-   hai phân công cùng tên và phân công của người khác. Tạo fixture Attendance
-   mở và đóng, cùng ShiftChangeRequest Pending, Approved và Rejected.
-3. Xác minh backup QA, triển khai live, kiểm tra DDL, history, dữ liệu và
-   UTC round-trip. Chạy lại script để kiểm tra idempotency. Trên fixture QA
-   riêng, kiểm tra bảng có thiếu history, history có thiếu bảng, schema lệch,
-   migration lạ, sai đích, ProductVersion sai và trùng tên. Tạo lỗi có kiểm
-   soát sau DDL để xác minh rollback cả bảng, index và history.
-4. Kiểm tra DEFAULT Pending, FK, cả ba CHECK, gồm status sai case, rỗng, có
-   dấu cách cuối và ngoài hợp đồng. Cùng ID gốc, Pending/Pending,
-   Pending/Approved và Approved/Approved phải xung đột. Rejected/Rejected,
-   Rejected/Pending và Rejected/Approved được phép ở tầng schema. Kiểm tra lưu
-   nhiều Rejected, gửi lại sau Rejected và ánh xạ đúng index conflict sang
-   HTTP 409. Kiểm tra lỗi database khác đi đúng nhánh xử lý riêng.
-5. Dùng các kết nối SQL Server độc lập và điểm đồng bộ để kiểm tra hai POST
-   cùng phân công, hai phân công khác nhau của cùng Employee, hai Employee,
-   POST đồng thời với gỡ phân công, sửa mẫu ca và Check-in. Xác minh dữ liệu
-   sau từng kết quả. Ghi nhận contention, cancellation, rollback và khả năng
-   nhả khóa. Nếu tái hiện được 1205 hoặc 1222, xác minh HTTP 503.
-6. Dùng TimeProvider kiểm soát được cho Check-in và đổi ca. Nếu Attendance
-   commit trước, POST đổi ca phải từ chối. Nếu yêu cầu hợp lệ commit trước,
-   Check-in vẫn đúng nghiệp vụ khi đến giờ. Nếu POST chờ khóa đến giờ bắt đầu,
-   kiểm tra lại giờ phải từ chối. Ghi rõ tình huống thực sự chạy đồng thời và
-   tình huống chạy tuần tự để kiểm tra business rules. Giữ nguyên đồng hồ hệ
-   điều hành và quy tắc Attendance.
-7. Dùng cùng phân công QA có cả Attendance và ShiftChangeRequest. Manager gỡ
-   phân công. Cả hai FK chuyển NULL, hai ID gốc và snapshot giữ nguyên, lịch sử
-   vẫn đọc được, dữ liệu không có orphan và Notification gỡ ca vẫn hoạt động.
-   Khi sửa mẫu ca đồng thời, snapshot phải khớp trọn vẹn một phiên bản mẫu.
-8. Kiểm tra API lịch trả shiftAssignmentId thật, JWT, role, Employee bị khóa,
-   ownership, cô lập tài khoản, validation, Pending, history, phân trang,
-   ca qua đêm, 404, 409 và 503. Khi mất phản hồi sau commit, kiểm tra lịch sử
-   và database trước khi thử gửi lại.
-9. Kiểm tra live trên Chrome Desktop và Mobile, chọn đúng tuần/phân công,
-   cả hai tab Nghỉ phép và Đổi ca, sidebar active trên cả hai route. Sau khi
-   triển khai được duyệt trên Development, kiểm tra lại tình huống menu màu
-   xám trong runtime Development. Sau cùng chạy regression Authentication,
-   Employee Schedule, Shift Management, Shift Assignment, Notification,
-   Attendance và Leave Request.
-
-LỆNH XÁC MINH SHIFT CHANGE REQUEST CHỈ ĐỌC — SAO CHÉP CÁC DÒNG SAU
-
-SELECT SERVERPROPERTY(N'ServerName') AS ServerName, DB_NAME() AS DatabaseName;
-
-SELECT MigrationId, ProductVersion
-FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
-
-DECLARE @ShiftChangeRequestTableId int = OBJECT_ID(N'dbo.ShiftChangeRequests', N'U');
-SELECT @ShiftChangeRequestTableId AS ShiftChangeRequestObjectId;
-
-SELECT c.name AS ColumnName, TYPE_NAME(c.user_type_id) AS DataType,
-       c.max_length AS MaxLengthBytes, c.precision, c.scale, c.is_nullable,
-       c.collation_name, d.definition AS DefaultDefinition
-FROM sys.columns AS c
-LEFT JOIN sys.default_constraints AS d ON d.object_id = c.default_object_id
-WHERE c.object_id = @ShiftChangeRequestTableId ORDER BY c.column_id;
-
-SELECT f.name AS ForeignKey, COL_NAME(fc.parent_object_id, fc.parent_column_id) AS SourceColumn,
-       OBJECT_SCHEMA_NAME(f.referenced_object_id) AS TargetSchema,
-       OBJECT_NAME(f.referenced_object_id) AS TargetTable,
-       COL_NAME(fc.referenced_object_id, fc.referenced_column_id) AS TargetColumn,
-       f.delete_referential_action_desc, f.update_referential_action_desc,
-       f.is_disabled, f.is_not_trusted
-FROM sys.foreign_keys AS f
-JOIN sys.foreign_key_columns AS fc ON fc.constraint_object_id = f.object_id
-WHERE f.parent_object_id = @ShiftChangeRequestTableId ORDER BY f.name, fc.constraint_column_id;
-
-SELECT i.name AS IndexName, i.is_primary_key, i.is_unique, i.filter_definition,
-       COL_NAME(ic.object_id, ic.column_id) AS ColumnName, ic.key_ordinal,
-       ic.is_descending_key, ic.is_included_column
-FROM sys.indexes AS i
-JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
-WHERE i.object_id = @ShiftChangeRequestTableId
-ORDER BY i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id;
-
-SELECT name AS CheckConstraint, definition, is_disabled, is_not_trusted
-FROM sys.check_constraints
-WHERE parent_object_id = @ShiftChangeRequestTableId ORDER BY name;
-*/
-
-
+- database/updateSQL.txt
+- database/Scripts/ReconcileMigrationHistory.sql
+- database/Scripts/AddNotifications.sql
+- database/Scripts/AddAttendance.sql
+- database/Scripts/AddLeaveRequests.sql
+- database/Scripts/AddShiftChangeRequests.sql
+- Bảy migration .cs, bảy file .Designer.cs và ApplicationDbContextModelSnapshot.cs
+  trong src/Backend/HRShiftManagement.Infrastructure/Persistence/Migrations.
+- appsettings.json, appsettings.Development.json và Properties/launchSettings.json
+  trong src/Backend/HRShiftManagement.API, cùng source Backend và Angular
+  tương ứng của bốn chức năng.
+- Giữ file backup, User Secrets, credentials và cấu hình riêng trên máy.
