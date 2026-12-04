@@ -1,114 +1,353 @@
-<section class="employee-page attendance" aria-labelledby="attendance-title">
+<section
+  class="employee-page attendance"
+  aria-labelledby="attendance-title"
+>
+  <!-- TIÊU ĐỀ TRANG -->
   <header class="page-header">
     <div>
       <h1 id="attendance-title">Chấm công</h1>
       <p>Ghi nhận giờ vào, giờ ra và xem lịch sử làm việc.</p>
     </div>
+
     <div class="header-actions">
-      <span class="today-label"><app-workspace-icon name="calendar" /> Hôm nay, {{ today() }}</span>
-      <button type="button" (click)="refresh()" [disabled]="sessionChanged() || currentLoading() || !!saving()">
-        <app-workspace-icon name="sync" /> Làm mới
+      <span class="today-label">
+        <app-workspace-icon name="calendar" />
+        Hôm nay, {{ today() }}
+      </span>
+
+      <button
+        type="button"
+        (click)="refresh()"
+        [disabled]="sessionChanged() || currentLoading() || !!saving()"
+      >
+        <app-workspace-icon name="sync" />
+        Làm mới
       </button>
     </div>
   </header>
 
   @if (sessionChanged()) {
-    <p class="card error" role="alert">Phiên đăng nhập đã thay đổi. Hãy mở lại trang Chấm công.</p>
+    <p class="card error" role="alert">
+      Phiên đăng nhập đã thay đổi.
+      Hãy mở lại trang Chấm công.
+    </p>
   } @else {
-    <section class="current-section" aria-label="Phiên chấm công" [attr.aria-busy]="currentLoading() || !!saving()">
+
+    <!-- TRẠNG THÁI CHẤM CÔNG HIỆN TẠI -->
+    <section
+      class="current-section"
+      aria-label="Phiên chấm công"
+      [attr.aria-busy]="currentLoading() || !!saving()"
+    >
       @if (currentLoading()) {
-        <p class="state" role="status">Đang tải trạng thái chấm công…</p>
+        <p class="state" role="status">
+          Đang tải trạng thái chấm công…
+        </p>
       }
+
       @if (currentError()) {
-        <p class="error" role="alert">{{ currentError() }}</p>
+        <p class="error" role="alert">
+          {{ currentError() }}
+        </p>
       }
+
       @if (actionError()) {
-        <p class="error" role="alert">{{ actionError() }}</p>
+        <p class="error" role="alert">
+          {{ actionError() }}
+        </p>
       }
+
       @if (success()) {
-        <p class="success" role="status">{{ success() }}</p>
+        <p class="success" role="status">
+          {{ success() }}
+        </p>
       }
-        <div class="current-grid">
-          <section class="card shift-card" aria-labelledby="current-title">
-            <div class="section-heading">
-              <h2 id="current-title">Ca làm việc</h2>
-              @if (eligibleShifts().length && !openAttendance()) {
-                <span class="status approved">Có thể Check-in</span>
+
+      <div class="current-grid">
+
+        <!-- CARD CA LÀM VIỆC -->
+        <section
+          class="card shift-card"
+          aria-labelledby="current-title"
+        >
+          <div class="section-heading">
+            <h2 id="current-title">Ca làm việc</h2>
+
+            @if (
+              eligibleShifts().length > 0 &&
+              !openAttendance()
+            ) {
+              <span class="status approved">
+                Có thể Check-in
+              </span>
+            }
+          </div>
+
+          <!-- CHỌN CA NẾU CÓ NHIỀU CA -->
+          @if (eligibleShifts().length > 1) {
+            <label for="attendance-shift">
+              Chọn ca để Check-in
+            </label>
+
+            <select
+              id="attendance-shift"
+              #assignment
+              (change)="selectShift(assignment.value)"
+              [disabled]="blocked()"
+            >
+              <option
+                value=""
+                [selected]="!selectedShift()"
+              >
+                Chọn một ca
+              </option>
+
+              @for (
+                shift of eligibleShifts();
+                track shift.shiftAssignmentId
+              ) {
+                <option
+                  [value]="shift.shiftAssignmentId"
+                  [selected]="shift.shiftAssignmentId === selectedShiftId()"
+                >
+                  {{ shift.shiftName }}
+                  · {{ workDate(shift.workDate) }}
+                  · {{ hours(
+                      shift.scheduledStartUtc,
+                      shift.scheduledEndUtc
+                    ) }}
+                </option>
               }
-            </div>
-            @if (eligibleShifts().length > 1) {
-              <label for="attendance-shift">Chọn ca để Check-in</label>
-              <select
-                id="attendance-shift"
-                #assignment
-                (change)="selectShift(assignment.value)"
-                [disabled]="blocked()">
-                <option value="" [selected]="!selectedShift()">Chọn một ca</option>
-                @for (shift of eligibleShifts(); track shift.shiftAssignmentId) {
-                  <option [value]="shift.shiftAssignmentId" [selected]="shift.shiftAssignmentId === selectedShiftId()">
-                    {{ shift.shiftName }} · {{ workDate(shift.workDate) }} · {{ hours(shift.scheduledStartUtc, shift.scheduledEndUtc) }}
-                  </option>
-                }
-              </select>
-            }
-            @if ((openAttendance() || selectedShift()) && displayedShift(); as shift) {
-              <p class="shift-name">{{ shift.shiftName }}</p>
-              <dl class="shift-details">
-                <div><dt>Ngày làm việc</dt><dd>{{ workDate(shift.workDate) }}</dd></div>
-                <div><dt>Giờ theo lịch</dt><dd>{{ hours(shift.scheduledStartUtc, shift.scheduledEndUtc) }}</dd></div>
-              </dl>
-            }
-            @if (current() && !openAttendance() && !eligibleShifts().length) {
-              <p class="state">Bạn không có ca đủ điều kiện Check-in.</p>
-            } @else if (eligibleShifts().length > 1 && !selectedShift() && !openAttendance()) {
-              <p class="muted">Chọn ca để bật nút Check-in.</p>
-            }
-            <div class="actions">
-              <button type="button" [class.primary]="!openAttendance()" [disabled]="!canCheckIn()" (click)="checkIn()">
-                {{ saving() === 'check-in' ? 'Đang Check-in…' : 'Check-in' }}
-              </button>
-              <button type="button" [class.primary]="!!openAttendance()" [disabled]="!canCheckOut()" (click)="checkOut()">
-                {{ saving() === 'check-out' ? 'Đang Check-out…' : 'Check-out' }}
-              </button>
-            </div>
-            @if (!openAttendance()) {
-              <p class="muted action-note">Check-out khả dụng sau khi Check-in.</p>
-            }
-          </section>
-          <section class="card summary" aria-labelledby="attendance-summary-title">
-            <div class="summary-title">
-              <h2 id="attendance-summary-title">{{ openAttendance() ? 'Phiên đang mở' : 'Phiên gần nhất' }}</h2>
-              @if (current()) {
-                <span class="status" [class.status--open]="openAttendance()" [class.status--closed]="!openAttendance() && lastAttendance()">
-                  {{ openAttendance() ? 'Đã check-in' : lastAttendance() ? 'Đã check-out' : 'Chưa check-in' }}
-                </span>
-              }
-            </div>
-            @if (session(); as recorded) {
-              @if (!openAttendance() || recorded.shiftAssignmentId !== displayedShift()?.shiftAssignmentId) {
-                <p class="shift-name">{{ recorded.shiftName }}</p>
-              }
-            }
-            <dl class="summary-details">
-              <div><dt>Giờ Check-in</dt><dd>{{ timestamp(session()?.checkedInAtUtc ?? null) }}</dd></div>
-              <div><dt>Giờ Check-out</dt><dd>{{ timestamp(session()?.checkedOutAtUtc ?? null) }}</dd></div>
-              <div><dt>Thời gian làm việc thực tế</dt><dd>{{ duration(session()?.actualWorkingMinutes ?? null) }}</dd></div>
+            </select>
+          }
+
+          <!-- HIỂN THỊ CA ĐANG CHỌN -->
+          @if (
+            (openAttendance() || selectedShift()) &&
+            displayedShift();
+            as shift
+          ) {
+            <p class="shift-name">
+              {{ shift.shiftName }}
+            </p>
+
+            <dl class="shift-details">
+              <div>
+                <dt>Ngày làm việc</dt>
+                <dd>{{ workDate(shift.workDate) }}</dd>
+              </div>
+
+              <div>
+                <dt>Giờ theo lịch</dt>
+                <dd>
+                  {{ hours(
+                    shift.scheduledStartUtc,
+                    shift.scheduledEndUtc
+                  ) }}
+                </dd>
+              </div>
             </dl>
-          </section>
-        </div>
+          }
+
+          <!-- CẢNH BÁO KHÔNG THỂ CHECK-IN -->
+          @if (
+            current() &&
+            !openAttendance() &&
+            eligibleShifts().length === 0
+          ) {
+            <div
+              class="attendance-warning"
+              role="alert"
+            >
+              <div class="warning-title">
+                <span class="warning-icon">!</span>
+
+                <strong>Không thể Check-in</strong>
+              </div>
+
+              @if (current()?.checkInNotice) {
+                <p>
+                  {{ current()?.checkInNotice }}
+                </p>
+              } @else {
+                <p>
+                  Hiện không có ca nào đủ điều kiện
+                  Check-in. Vui lòng kiểm tra lịch
+                  phân ca hoặc nhấn Làm mới.
+                </p>
+              }
+            </div>
+          } @else if (
+            eligibleShifts().length > 1 &&
+            !selectedShift() &&
+            !openAttendance()
+          ) {
+            <p class="muted">
+              Chọn ca để bật nút Check-in.
+            </p>
+          }
+
+          <!-- NÚT CHECK-IN VÀ CHECK-OUT -->
+          <div class="actions">
+            <button
+              type="button"
+              [class.primary]="!openAttendance()"
+              [disabled]="!canCheckIn()"
+              (click)="checkIn()"
+            >
+              {{
+                saving() === 'check-in'
+                  ? 'Đang Check-in…'
+                  : 'Check-in'
+              }}
+            </button>
+
+            <button
+              type="button"
+              [class.primary]="!!openAttendance()"
+              [disabled]="!canCheckOut()"
+              (click)="checkOut()"
+            >
+              {{
+                saving() === 'check-out'
+                  ? 'Đang Check-out…'
+                  : 'Check-out'
+              }}
+            </button>
+          </div>
+
+          @if (!openAttendance()) {
+            <p class="muted action-note">
+              Check-out khả dụng sau khi Check-in.
+            </p>
+          }
+        </section>
+
+        <!-- PHIÊN CHẤM CÔNG GẦN NHẤT -->
+        <section
+          class="card summary"
+          aria-labelledby="attendance-summary-title"
+        >
+          <div class="summary-title">
+            <h2 id="attendance-summary-title">
+              {{
+                openAttendance()
+                  ? 'Phiên đang mở'
+                  : 'Phiên gần nhất'
+              }}
+            </h2>
+
+            @if (current()) {
+              <span
+                class="status"
+                [class.status--open]="openAttendance()"
+                [class.status--closed]="!openAttendance() && lastAttendance()"
+              >
+                {{
+                  openAttendance()
+                    ? 'Đã check-in'
+                    : lastAttendance()
+                      ? 'Đã check-out'
+                      : 'Chưa check-in'
+                }}
+              </span>
+            }
+          </div>
+
+          @if (session(); as recorded) {
+            @if (
+              !openAttendance() ||
+              recorded.shiftAssignmentId !==
+              displayedShift()?.shiftAssignmentId
+            ) {
+              <p class="shift-name">
+                {{ recorded.shiftName }}
+              </p>
+            }
+          }
+
+          <dl class="summary-details">
+            <div>
+              <dt>Giờ Check-in</dt>
+              <dd>
+                {{
+                  timestamp(
+                    session()?.checkedInAtUtc ?? null
+                  )
+                }}
+              </dd>
+            </div>
+
+            <div>
+              <dt>Giờ Check-out</dt>
+              <dd>
+                {{
+                  timestamp(
+                    session()?.checkedOutAtUtc ?? null
+                  )
+                }}
+              </dd>
+            </div>
+
+            <div>
+              <dt>Thời gian làm việc thực tế</dt>
+              <dd>
+                {{
+                  duration(
+                    session()?.actualWorkingMinutes ?? null
+                  )
+                }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </div>
     </section>
 
-    <section class="card" aria-labelledby="history-title" [attr.aria-busy]="historyLoading()">
-      <h2 id="history-title">Lịch sử chấm công</h2>
+    <!-- LỊCH SỬ CHẤM CÔNG -->
+    <section
+      class="card"
+      aria-labelledby="history-title"
+      [attr.aria-busy]="historyLoading()"
+    >
+      <h2 id="history-title">
+        Lịch sử chấm công
+      </h2>
+
       @if (historyLoading()) {
-        <p class="state" role="status">Đang tải lịch sử chấm công…</p>
+        <p class="state" role="status">
+          Đang tải lịch sử chấm công…
+        </p>
       } @else if (historyError()) {
-        <p class="error" role="alert">{{ historyError() }}</p>
-        <button type="button" class="retry" (click)="retryHistory()" [disabled]="!!saving()">Tải lại lịch sử</button>
+        <p class="error" role="alert">
+          {{ historyError() }}
+        </p>
+
+        <button
+          type="button"
+          class="retry"
+          (click)="retryHistory()"
+          [disabled]="!!saving()"
+        >
+          Tải lại lịch sử
+        </button>
       } @else if (history(); as result) {
-        @if (result.items.length) {
-          <p id="attendance-scroll-hint" class="table-scroll-hint">Cuộn ngang để xem các cột còn lại.</p>
-          <div class="table-scroll" tabindex="0" role="region" aria-label="Bảng lịch sử chấm công" aria-describedby="attendance-scroll-hint">
+
+        @if (result.items.length > 0) {
+          <p
+            id="attendance-scroll-hint"
+            class="table-scroll-hint"
+          >
+            Cuộn ngang để xem các cột còn lại.
+          </p>
+
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Bảng lịch sử chấm công"
+            aria-describedby="attendance-scroll-hint"
+          >
             <table>
               <thead>
                 <tr>
@@ -121,19 +360,51 @@
                   <th scope="col">Trạng thái</th>
                 </tr>
               </thead>
+
               <tbody>
-                @for (item of result.items; track item.id) {
+                @for (
+                  item of result.items;
+                  track item.id
+                ) {
                   <tr>
-                    <td>{{ workDate(item.workDate) }}</td>
-                    <td>{{ item.shiftName }}</td>
-                    <td>{{ hours(item.scheduledStartUtc, item.scheduledEndUtc) }}</td>
-                    <td>{{ timestamp(item.checkedInAtUtc) }}</td>
-                    <td>{{ timestamp(item.checkedOutAtUtc) }}</td>
-                    <td>{{ duration(item.actualWorkingMinutes) }}</td>
                     <td>
-                      <span class="status" [class.status--open]="item.status === 'CheckedIn'"
-                        [class.status--closed]="item.status === 'CheckedOut'">
-                        {{ item.status === 'CheckedIn' ? 'Đã check-in' : 'Đã check-out' }}
+                      {{ workDate(item.workDate) }}
+                    </td>
+
+                    <td>{{ item.shiftName }}</td>
+
+                    <td>
+                      {{
+                        hours(
+                          item.scheduledStartUtc,
+                          item.scheduledEndUtc
+                        )
+                      }}
+                    </td>
+
+                    <td>
+                      {{ timestamp(item.checkedInAtUtc) }}
+                    </td>
+
+                    <td>
+                      {{ timestamp(item.checkedOutAtUtc) }}
+                    </td>
+
+                    <td>
+                      {{ duration(item.actualWorkingMinutes) }}
+                    </td>
+
+                    <td>
+                      <span
+                        class="status"
+                        [class.status--open]="item.status === 'CheckedIn'"
+                        [class.status--closed]="item.status === 'CheckedOut'"
+                      >
+                        {{
+                          item.status === 'CheckedIn'
+                            ? 'Đã check-in'
+                            : 'Đã check-out'
+                        }}
                       </span>
                     </td>
                   </tr>
@@ -142,17 +413,57 @@
             </table>
           </div>
         } @else {
-          <div class="state empty" role="status">
+          <div
+            class="state empty"
+            role="status"
+          >
             <app-workspace-icon name="clock" />
-            <strong>{{ result.page === 1 ? 'Bạn chưa có lịch sử chấm công.' : 'Trang này chưa có bản ghi.' }}</strong>
-            @if (result.page === 1) { <p>Giờ vào, giờ ra và thời lượng sẽ xuất hiện ở đây sau khi chấm công.</p> }
+
+            <strong>
+              {{
+                result.page === 1
+                  ? 'Bạn chưa có lịch sử chấm công.'
+                  : 'Trang này chưa có bản ghi.'
+              }}
+            </strong>
+
+            @if (result.page === 1) {
+              <p>
+                Giờ vào, giờ ra và thời lượng
+                sẽ xuất hiện ở đây sau khi chấm công.
+              </p>
+            }
           </div>
         }
-        @if (result.page > 1 || result.hasMore) {
-          <nav class="pagination" aria-label="Phân trang lịch sử chấm công">
-            <button type="button" (click)="changePage(result.page - 1)" [disabled]="result.page <= 1 || !!saving()">Trang trước</button>
-            <span>Trang {{ result.page }}</span>
-            <button type="button" (click)="changePage(result.page + 1)" [disabled]="!result.hasMore || !!saving()">Trang sau</button>
+
+        <!-- PHÂN TRANG -->
+        @if (
+          result.page > 1 ||
+          result.hasMore
+        ) {
+          <nav
+            class="pagination"
+            aria-label="Phân trang lịch sử chấm công"
+          >
+            <button
+              type="button"
+              (click)="changePage(result.page - 1)"
+              [disabled]="result.page <= 1 || !!saving()"
+            >
+              Trang trước
+            </button>
+
+            <span>
+              Trang {{ result.page }}
+            </span>
+
+            <button
+              type="button"
+              (click)="changePage(result.page + 1)"
+              [disabled]="!result.hasMore || !!saving()"
+            >
+              Trang sau
+            </button>
           </nav>
         }
       }
