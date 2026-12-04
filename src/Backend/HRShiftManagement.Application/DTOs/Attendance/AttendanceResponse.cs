@@ -1,8 +1,5 @@
 namespace HRShiftManagement.Application.DTOs.Attendance;
 
-/// <summary>
-/// ShiftAssignmentId là mã phân công gốc, vẫn dùng được sau khi gỡ phân công.
-/// </summary>
 public sealed record AttendanceResponse(
     Guid Id,
     Guid ShiftAssignmentId,
@@ -25,7 +22,8 @@ public sealed record EligibleAttendanceShift(
 public sealed record CurrentAttendanceResponse(
     AttendanceResponse? OpenAttendance,
     IReadOnlyList<EligibleAttendanceShift> EligibleShifts,
-    AttendanceResponse? LastCheckedOutAttendance);
+    AttendanceResponse? LastCheckedOutAttendance,
+    string? CheckInNotice = null);
 
 public sealed record AttendanceHistoryResponse(
     IReadOnlyList<AttendanceResponse> Items,

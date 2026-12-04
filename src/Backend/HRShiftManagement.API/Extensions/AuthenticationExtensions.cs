@@ -1,4 +1,3 @@
-
 using System.Security.Claims;
 using System.Text;
 using HRShiftManagement.Domain.Enums;
@@ -16,40 +15,56 @@ public static class AuthenticationExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var jwtSection = configuration.GetSection(JwtOptions.SectionName);
-        var jwtOptions = jwtSection.Get<JwtOptions>() ?? new JwtOptions();
+        var jwtSection = configuration.GetSection(
+            JwtOptions.SectionName);
 
-        // Validate required configuration values
+        var jwtOptions =
+            jwtSection.Get<JwtOptions>() ?? new JwtOptions();
+
+        // ==========================================
+        // 1. KIEM TRA CAU HINH JWT
+        // ==========================================
+
         if (string.IsNullOrWhiteSpace(jwtOptions.SecretKey))
         {
             throw new InvalidOperationException(
-                "JWT SecretKey is missing. Please configure 'JwtSettings:SecretKey' via User Secrets in Development " +
-                "(run: dotnet user-secrets set \"JwtSettings:SecretKey\" \"<your-at-least-32-char-key>\" --project src/Backend/HRShiftManagement.API) " +
-                "or via environment variable 'JwtSettings__SecretKey' in Production.");
+                "JWT SecretKey is missing. " +
+                "Please configure 'JwtSettings:SecretKey' " +
+                "via User Secrets in Development " +
+                "or 'JwtSettings__SecretKey' " +
+                "in Production.");
         }
 
-        if (Encoding.UTF8.GetByteCount(jwtOptions.SecretKey) < 32)
+        if (Encoding.UTF8.GetByteCount(
+                jwtOptions.SecretKey) < 32)
         {
             throw new InvalidOperationException(
-                "JWT SecretKey must be at least 256 bits (32 bytes) long for secure HMAC-SHA256 signing.");
+                "JWT SecretKey must be at least " +
+                "256 bits (32 bytes) long.");
         }
 
         if (string.IsNullOrWhiteSpace(jwtOptions.Issuer))
         {
             throw new InvalidOperationException(
-                "JWT Issuer is missing. Please configure 'JwtSettings:Issuer' in appsettings.json or environment variables.");
+                "JWT Issuer is missing. " +
+                "Please configure 'JwtSettings:Issuer'.");
         }
 
         if (string.IsNullOrWhiteSpace(jwtOptions.Audience))
         {
             throw new InvalidOperationException(
-                "JWT Audience is missing. Please configure 'JwtSettings:Audience' in appsettings.json or environment variables.");
+                "JWT Audience is missing. " +
+                "Please configure 'JwtSettings:Audience'.");
         }
 
         var signingKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtOptions.SecretKey));
 
         services.Configure<JwtOptions>(jwtSection);
+
+        // ==========================================
+        // 2. CAU HINH AUTHENTICATION
+        // ==========================================
 
         services.AddAuthentication(options =>
         {
@@ -64,76 +79,124 @@ public static class AuthenticationExtensions
             options.RequireHttpsMetadata = false;
             options.SaveToken = true;
 
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = jwtOptions.Issuer,
+            options.TokenValidationParameters =
+                new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = jwtOptions.Issuer,
 
-                ValidateAudience = true,
-                ValidAudience = jwtOptions.Audience,
+                    ValidateAudience = true,
+                    ValidAudience = jwtOptions.Audience,
 
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = signingKey,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = signingKey,
 
-                ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero
-            };
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero
+                };
 
-            // Check the user's current account status and role in the database.
+            // ==========================================
+            // 3. KIEM TRA TAI KHOAN KHI XAC THUC JWT
+            // ==========================================
+
             options.Events = new JwtBearerEvents
             {
                 OnTokenValidated = async context =>
                 {
+                    // Token huy request cua trinh duyet.
+                    var cancellationToken =
+                        context.HttpContext.RequestAborted;
+
+                    // FIX 1:
+                    // Neu client da huy request, khong
+                    // tiep tuc truy van SQL Server.
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        context.NoResult();
+                        return;
+                    }
+
+                    // Lay thong tin User tu JWT.
                     var userIdValue = context.Principal?
-                        .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                        .FindFirst(
+                            ClaimTypes.NameIdentifier)?.Value;
 
                     var tokenRole = context.Principal?
                         .FindFirst(ClaimTypes.Role)?.Value;
 
-                    // Reject tokens without a valid identity or role.
-                    if (!Guid.TryParse(userIdValue, out var userId) ||
+                    // Kiem tra ID va Role hop le.
+                    if (!Guid.TryParse(
+                            userIdValue,
+                            out var userId) ||
                         string.IsNullOrWhiteSpace(tokenRole))
                     {
-                        context.Fail("Invalid user identity or role in token.");
+                        context.Fail(
+                            "Invalid user identity or role in token.");
                         return;
                     }
 
-                    // Resolve the existing DbContext from Dependency Injection.
-                    var dbContext = context.HttpContext.RequestServices
-                        .GetRequiredService<ApplicationDbContext>();
+                    try
+                    {
+                        // Lay DbContext tu Dependency Injection.
+                        var dbContext =
+                            context.HttpContext.RequestServices
+                                .GetRequiredService<
+                                    ApplicationDbContext>();
 
-                    var currentUser = await dbContext.Users
-                        .AsNoTracking()
-                        .Where(u => u.Id == userId)
-                        .Select(u => new
+                        // Kiem tra tai khoan trong database.
+                        var currentUser = await dbContext.Users
+                            .AsNoTracking()
+                            .Where(u => u.Id == userId)
+                            .Select(u => new
+                            {
+                                u.Role,
+                                u.Status
+                            })
+                            .FirstOrDefaultAsync(
+                                cancellationToken);
+
+                        // Kiem tra tai khoan con ton tai.
+                        if (currentUser == null)
                         {
-                            u.Role,
-                            u.Status
-                        })
-                        .FirstOrDefaultAsync(
-                            context.HttpContext.RequestAborted);
+                            context.Fail(
+                                "User does not exist.");
+                            return;
+                        }
 
-                    // Reject tokens belonging to deleted or unknown users.
-                    if (currentUser == null)
-                    {
-                        context.Fail("User does not exist.");
-                        return;
+                        // Kiem tra tai khoan dang hoat dong.
+                        if (currentUser.Status != UserStatus.Active)
+                        {
+                            context.Fail(
+                                "User account is not active.");
+                            return;
+                        }
+
+                        // Kiem tra role JWT trung voi database.
+                        if (!string.Equals(
+                                tokenRole,
+                                currentUser.Role.ToString(),
+                                StringComparison.Ordinal))
+                        {
+                            context.Fail(
+                                "User role has changed. " +
+                                "Please log in again.");
+                            return;
+                        }
+
+                        // Tai khoan hop le:
+                        // Framework tiep tuc xac thuc JWT.
                     }
-
-                    // Only active accounts can authenticate.
-                    if (currentUser.Status != UserStatus.Active)
+                    catch (OperationCanceledException)
+                        when (cancellationToken.IsCancellationRequested)
                     {
-                        context.Fail("User account is not active.");
+                        // FIX 2:
+                        // HTTP request bi huy trong khi
+                        // Entity Framework dang truy van.
+
+                        // Khong coi request da huy
+                        // la mot lan xac thuc thanh cong.
+                        context.NoResult();
                         return;
-                    }
-
-                    // Reject tokens whose role no longer matches the database.
-                    if (!string.Equals(
-                        tokenRole,
-                        currentUser.Role.ToString(),
-                        StringComparison.Ordinal))
-                    {
-                        context.Fail("User role has changed. Please log in again.");
                     }
                 }
             };

@@ -6,7 +6,8 @@ export interface EligibleAttendanceShift {
   scheduledEndUtc: string;
 }
 
-export interface AttendanceRecord extends EligibleAttendanceShift {
+export interface AttendanceRecord
+  extends EligibleAttendanceShift {
   id: string;
   checkedInAtUtc: string;
   checkedOutAtUtc: string | null;
@@ -18,6 +19,7 @@ export interface CurrentAttendance {
   openAttendance: AttendanceRecord | null;
   eligibleShifts: EligibleAttendanceShift[];
   lastCheckedOutAttendance: AttendanceRecord | null;
+  checkInNotice: string | null;
 }
 
 export interface AttendanceHistory {
