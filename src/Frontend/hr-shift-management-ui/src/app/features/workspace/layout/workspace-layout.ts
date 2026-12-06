@@ -91,7 +91,8 @@ export class WorkspaceLayout {
     },
     {
       label: 'Nghỉ phép & đổi ca',
-      icon: '▣'
+      icon: '▣',
+      path: '/manager/leave-requests'
     },
     {
       label: 'Lương & hiệu suất',
@@ -205,6 +206,14 @@ export class WorkspaceLayout {
 
   get title(): string {
     const path = this.router.url;
+    
+    if (path.includes('/manager/leave-requests')) {
+      return 'Duyệt nghỉ phép';
+    }
+
+    if (path.includes('/manager/attendance')) {
+      return 'Theo dõi chấm công';
+    }
 
     if (path.includes('/employee/notifications')) {
       return 'Thông báo';

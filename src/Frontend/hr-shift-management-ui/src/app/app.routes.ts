@@ -209,14 +209,21 @@ export const routes: Routes = [
             .then(m => m.Schedule)
       },
 
-      // US 3.3 - Theo doi du lieu cham cong
+     
+      // US 3.3 - Theo dõi dữ liệu chấm công
       {
         path: 'attendance',
-
         loadComponent: () =>
-          import(
-            './features/manager/attendance/manager-attendance'
-          ).then(m => m.ManagerAttendance)
+          import('./features/manager/attendance/manager-attendance')
+            .then(m => m.ManagerAttendance)
+      },
+
+      // US 4.2 - Duyệt hoặc từ chối đơn nghỉ phép
+      {
+        path: 'leave-requests',
+        loadComponent: () =>
+          import('./features/manager/leave-requests/manager-leave-requests')
+            .then(m => m.ManagerLeaveRequests)
       }
 
     ]

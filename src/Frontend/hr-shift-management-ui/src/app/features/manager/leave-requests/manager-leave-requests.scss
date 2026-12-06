@@ -1,0 +1,596 @@
+/* ============================================
+   US 4.2 - DUYET NGHI PHEP
+   GIAO DIEN WORKMATE
+   ============================================ */
+
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.manager-leave-page {
+  min-height: 100%;
+  background: #f7f8fc;
+  color: #252b3c;
+  font-family: inherit;
+}
+
+/* ============================================
+   1. NOI DUNG TRANG
+   ============================================ */
+
+.page-content {
+  padding: 24px 28px;
+}
+
+.page-description {
+  margin: 0 0 28px;
+  font-size: 13px;
+  color: #8991a2;
+  line-height: 1.6;
+}
+
+/* ============================================
+   2. KHUNG DANH SACH
+   ============================================ */
+
+.leave-panel {
+  background: #ffffff;
+  border: 1px solid #eceef4;
+  border-radius: 14px;
+  padding: 24px;
+  min-height: 440px;
+  box-shadow: 0 4px 20px rgba(25, 35, 70, 0.035);
+}
+
+.panel-title {
+  margin: 0 0 20px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #242b3e;
+}
+
+/* ============================================
+   3. BO LOC DU LIEU
+   ============================================ */
+
+.filter-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 170px;
+
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #3a4152;
+  }
+
+  select {
+    height: 40px;
+    padding: 0 35px 0 12px;
+    border: 1px solid #e0e4ed;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #5f687b;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+
+    &:focus {
+      border-color: #6254db;
+      box-shadow: 0 0 0 3px rgba(98, 84, 219, 0.1);
+    }
+  }
+}
+
+.filter-group:first-child {
+  width: 190px;
+}
+
+.filter-group:nth-child(2) {
+  width: 230px;
+}
+
+.btn-filter {
+  height: 40px;
+  min-width: 90px;
+  padding: 0 20px;
+
+  border: none;
+  border-radius: 7px;
+  background: #594be1;
+  color: #ffffff;
+
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:hover:not(:disabled) {
+    background: #4838c9;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+/* ============================================
+   4. BANG DON NGHI PHEP
+   ============================================ */
+
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.leave-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  text-align: left;
+
+  thead {
+    background: #fafbfe;
+  }
+
+  th {
+    padding: 14px 12px;
+    color: #687184;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    border-bottom: 1px solid #e8ebf1;
+  }
+
+  td {
+    padding: 17px 12px;
+    color: #596274;
+    font-size: 12px;
+    line-height: 1.6;
+    vertical-align: middle;
+    border-bottom: 1px solid #edf0f5;
+  }
+
+  tbody tr {
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: #fafbff;
+    }
+  }
+
+  td:nth-child(2) {
+    min-width: 180px;
+  }
+
+  td:nth-child(3) {
+    min-width: 150px;
+    max-width: 240px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.employee-name {
+  color: #283247 !important;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.date-separator {
+  display: inline-block;
+  margin: 0 4px;
+  color: #9ca3af;
+}
+
+/* ============================================
+   5. TRANG THAI
+   ============================================ */
+
+.status-text {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Cho duyet - Vang */
+.status-pending {
+  color: #df9b21;
+}
+
+/* Da duyet - Xanh */
+.status-approved {
+  color: #19ad73;
+}
+
+/* Tu choi - Do */
+.status-rejected {
+  color: #e15a61;
+}
+
+/* ============================================
+   6. NUT DUYET VA TU CHOI
+   ============================================ */
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+
+  button {
+    padding: 4px 2px;
+    border: none;
+    background: transparent;
+
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.action-approve {
+  color: #16a76b;
+
+  &:hover:not(:disabled) {
+    color: #0d8050;
+    text-decoration: underline;
+  }
+}
+
+.action-reject {
+  color: #e04c59;
+
+  &:hover:not(:disabled) {
+    color: #b82f3d;
+    text-decoration: underline;
+  }
+}
+
+.action-divider {
+  color: #c5cad4;
+}
+
+.completed-label {
+  color: #a3aab7;
+  font-size: 12px;
+}
+
+/* ============================================
+   7. KHONG CO DU LIEU
+   ============================================ */
+
+.message-cell {
+  text-align: center;
+  padding: 55px 15px !important;
+  color: #98a1af !important;
+}
+
+/* ============================================
+   8. PHAN TRANG
+   ============================================ */
+
+.table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  margin-top: 22px;
+  color: #9299a8;
+  font-size: 12px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  span {
+    color: #5f6879;
+    font-size: 12px;
+  }
+
+  button {
+    padding: 8px 12px;
+    border: 1px solid #e1e5ec;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #586174;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #f4f5fb;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
+}
+
+/* ============================================
+   9. GHI CHU
+   ============================================ */
+
+.note-text {
+  margin: 24px 0 0;
+  font-size: 12px;
+  color: #9ba3b1;
+  line-height: 1.7;
+}
+
+/* ============================================
+   10. THONG BAO
+   ============================================ */
+
+.alert {
+  padding: 12px 15px;
+  margin: 12px 0 18px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.alert-success {
+  background: #eaf8f0;
+  border: 1px solid #ccebd9;
+  color: #168859;
+}
+
+.alert-error {
+  background: #fff1f2;
+  border: 1px solid #f5cdd1;
+  color: #c53b47;
+}
+
+/* ============================================
+   11. POPUP XAC NHAN
+   ============================================ */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+
+  background: rgba(18, 24, 42, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.modal-dialog {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 470px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 20px 65px rgba(16, 24, 40, 0.22);
+}
+
+.modal-header {
+  padding: 24px 26px 15px;
+  border-bottom: 1px solid #edf0f4;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #242b3d;
+  }
+}
+
+.modal-body {
+  padding: 22px 26px;
+
+  p {
+    margin: 0 0 15px;
+    color: #626b7d;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  strong {
+    color: #2b3446;
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #344054;
+  }
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 115px;
+    padding: 12px;
+
+    border: 1px solid #dce0e8;
+    border-radius: 8px;
+    resize: vertical;
+
+    font-family: inherit;
+    font-size: 13px;
+    color: #263143;
+    outline: none;
+
+    &:focus {
+      border-color: #594be1;
+      box-shadow: 0 0 0 3px rgba(89, 75, 225, 0.12);
+    }
+  }
+
+  small {
+    align-self: flex-end;
+    color: #99a2b1;
+    font-size: 11px;
+  }
+}
+
+/* ============================================
+   12. NUT TRONG POPUP
+   ============================================ */
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 18px 26px 24px;
+
+  border-top: 1px solid #edf0f4;
+
+  button {
+    padding: 10px 16px;
+    border-radius: 7px;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.btn-cancel {
+  background: #ffffff;
+  border: 1px solid #dfe3eb;
+  color: #525c6e;
+
+  &:hover:not(:disabled) {
+    background: #f4f5f9;
+  }
+}
+
+.btn-confirm-approve {
+  background: #19a76e;
+  color: white;
+  border: 1px solid #19a76e;
+
+  &:hover:not(:disabled) {
+    background: #138454;
+  }
+}
+
+.btn-confirm-reject {
+  background: #df505d;
+  color: white;
+  border: 1px solid #df505d;
+
+  &:hover:not(:disabled) {
+    background: #bd3947;
+  }
+}
+
+/* ============================================
+   13. RESPONSIVE
+   ============================================ */
+
+@media (max-width: 900px) {
+  .page-content {
+    padding: 18px;
+  }
+
+  .leave-panel {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .page-content {
+    padding: 14px;
+  }
+
+  .page-description {
+    margin-bottom: 18px;
+  }
+
+  .leave-panel {
+    padding: 15px;
+    min-height: 350px;
+  }
+
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-group,
+  .filter-group:first-child,
+  .filter-group:nth-child(2) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .btn-filter {
+    width: 100%;
+  }
+
+  .table-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-dialog {
+    max-height: calc(100vh - 20px);
+  }
+
+  .modal-header,
+  .modal-body {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .modal-actions {
+    padding: 16px 18px;
+
+    button {
+      flex: 1;
+    }
+  }
+}

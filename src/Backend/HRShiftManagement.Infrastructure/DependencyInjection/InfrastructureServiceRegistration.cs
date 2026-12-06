@@ -47,6 +47,10 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IManagerAttendanceService, ManagerAttendanceService>();
 
         services.AddScoped<ILeaveRequestService, LeaveRequestService>();
+
+        // US 4.2 - Manager duyet hoac tu choi don nghi phep
+        services.AddScoped<IManagerLeaveRequestService, ManagerLeaveRequestService>();
+
         services.AddScoped<IShiftChangeRequestService, ShiftChangeRequestService>();
         services.AddScoped<ILeaveRequestLock, SqlServerLeaveRequestLock>();
         services.AddScoped<NotificationPublisher>();
