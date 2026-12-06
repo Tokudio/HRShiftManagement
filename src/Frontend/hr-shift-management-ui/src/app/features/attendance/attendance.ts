@@ -144,7 +144,9 @@ export class Attendance {
         this.current.set({
           openAttendance: action === 'check-in' ? record : null,
           eligibleShifts: [],
-          lastCheckedOutAttendance: action === 'check-out' ? record : this.lastAttendance(),
+          lastCheckedOutAttendance:
+            action === 'check-out' ? record : this.lastAttendance(),
+          checkInNotice: null,
         });
         this.success.set(action === 'check-in' ? 'Check-in thành công.' : 'Check-out thành công.');
         this.loadCurrent();

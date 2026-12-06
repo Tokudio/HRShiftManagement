@@ -207,6 +207,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/schedule/schedule')
             .then(m => m.Schedule)
+      },
+
+      // US 3.3 - Theo doi du lieu cham cong
+      {
+        path: 'attendance',
+
+        loadComponent: () =>
+          import(
+            './features/manager/attendance/manager-attendance'
+          ).then(m => m.ManagerAttendance)
       }
 
     ]

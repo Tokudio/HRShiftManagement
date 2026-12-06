@@ -86,7 +86,8 @@ export class WorkspaceLayout {
     },
     {
       label: 'Chấm công',
-      icon: '◷'
+      icon: '◷',
+      path: '/manager/attendance'
     },
     {
       label: 'Nghỉ phép & đổi ca',
