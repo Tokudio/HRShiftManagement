@@ -1,2 +1,141 @@
 @use 'employee-workspace';
 @use 'workspace-shell';
+
+/* ============================================
+   WORKMATE - MANAGER TYPOGRAPHY
+   Chuan: Trang Lich lam viec cua Nhan vien
+   ============================================ */
+
+.workmate-layout {
+
+  --manager-font:
+    Inter, 'Segoe UI', system-ui, sans-serif;
+
+  --manager-text: #172033;
+  --manager-muted: #53627a;
+
+  font-family: var(--manager-font);
+  color: var(--manager-text);
+  line-height: 1.5;
+
+  /* 1. TIEU DE CHINH TREN HEADER */
+
+  .main-area > .topbar h2 {
+    margin: 4px 0 0;
+
+    font-family: var(--manager-font);
+    font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+    line-height: 1.18;
+    color: var(--manager-text);
+  }
+
+  .main-area > .topbar small {
+    font-family: var(--manager-font);
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--manager-muted);
+  }
+
+  /* 2. FONT CHUNG CHO NOI DUNG */
+
+  .main-area > .page-content {
+    font-family: var(--manager-font);
+    color: var(--manager-text);
+    line-height: 1.5;
+  }
+
+  .main-area > .page-content
+  :is(
+    .page,
+    .schedule-page,
+    .attendance-manager,
+    .manager-leave-page
+  ) {
+    font-family: var(--manager-font);
+    color: var(--manager-text);
+  }
+
+  /* 3. TIEU DE TRONG CAC TRANG */
+
+  .main-area > .page-content
+  :is(
+    .title-row h1,
+    .heading h1,
+    .attendance-manager h1,
+    .manager-leave-page h1
+  ) {
+    font-family: var(--manager-font);
+    font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+    line-height: 1.18;
+    color: var(--manager-text);
+  }
+
+  /* 4. TIEU DE CAC KHUNG CHUC NANG */
+
+  .main-area > .page-content
+  :is(
+    .panel-title,
+    .card-header h2,
+    .attendance-panel h2,
+    .leave-panel h2
+  ) {
+    font-family: var(--manager-font);
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--manager-text);
+  }
+
+  /* 5. MO TA TRANG */
+
+  .main-area > .page-content
+  :is(
+    .page-description,
+    .title-row p,
+    .heading p
+  ) {
+    font-family: var(--manager-font);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--manager-muted);
+  }
+
+  /* 6. FONT CUA BANG DU LIEU */
+
+  .main-area > .page-content
+  :is(
+    .attendance-table td,
+    .leave-table td,
+    .table-wrap td
+  ) {
+    font-family: var(--manager-font);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .main-area > .page-content
+  :is(
+    .attendance-table th,
+    .leave-table th,
+    .table-wrap th
+  ) {
+    font-family: var(--manager-font);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #42516a;
+  }
+
+  /* 7. NUT VA FORM */
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--manager-font);
+  }
+}
