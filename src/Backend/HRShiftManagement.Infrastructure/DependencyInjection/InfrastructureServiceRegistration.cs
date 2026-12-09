@@ -18,11 +18,16 @@ public static class InfrastructureServiceRegistration
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
-                b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+                b => b.MigrationsAssembly(
+                    typeof(ApplicationDbContext).Assembly.FullName)));
 
         // Configure JWT settings
-        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
-        services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
+        services.Configure<JwtOptions>(
+            configuration.GetSection(JwtOptions.SectionName));
+
+        services.Configure<NotificationOptions>(
+            configuration.GetSection(NotificationOptions.SectionName));
+
         services.AddSingleton(TimeProvider.System);
 
         // Register Security Services
@@ -34,8 +39,18 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IShiftService, ShiftService>();
         services.AddScoped<IShiftAssignmentService, ShiftAssignmentService>();
         services.AddScoped<INotificationService, NotificationService>();
+
+        // US 3.1 - Check-in / Check-out
         services.AddScoped<IAttendanceService, AttendanceService>();
+
+        // US 3.3 - Manager theo doi du lieu cham cong
+        services.AddScoped<IManagerAttendanceService, ManagerAttendanceService>();
+
         services.AddScoped<ILeaveRequestService, LeaveRequestService>();
+
+        // US 4.2 - Manager duyet hoac tu choi don nghi phep
+        services.AddScoped<IManagerLeaveRequestService, ManagerLeaveRequestService>();
+
         services.AddScoped<IShiftChangeRequestService, ShiftChangeRequestService>();
         services.AddScoped<ILeaveRequestLock, SqlServerLeaveRequestLock>();
         services.AddScoped<NotificationPublisher>();

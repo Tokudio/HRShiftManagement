@@ -1,0 +1,122 @@
+Mở SQL Server Management Studio (SSMS), kết nối vào SQL Server và chọn đúng Database của dự án.
+
+Nhấn New Query rồi dán:
+
+
+-- =============================================
+-- HRShiftManagement
+-- US 3.3 + US 4.2
+-- =============================================
+
+-- Kiem tra database dang su dung
+SELECT DB_NAME() AS CurrentDatabase;
+GO
+
+-- =============================================
+-- US 3.3 - THEO DOI CHAM CONG
+-- Khong can tao bang moi.
+-- Su dung:
+-- Users
+-- Attendances
+-- ShiftAssignments
+-- =============================================
+
+
+-- =============================================
+-- US 4.2 - DUYET / TU CHOI DON NGHI PHEP
+-- Them 3 cot neu chua ton tai
+-- =============================================
+
+IF OBJECT_ID(N'dbo.LeaveRequests', N'U') IS NOT NULL
+BEGIN
+
+    -- Ly do tu choi
+    IF COL_LENGTH(
+        'dbo.LeaveRequests',
+        'RejectionReason'
+    ) IS NULL
+    BEGIN
+        ALTER TABLE dbo.LeaveRequests
+        ADD RejectionReason NVARCHAR(1000) NULL;
+
+        PRINT N'Da them cot RejectionReason';
+    END;
+
+    -- Thoi diem xu ly don
+    IF COL_LENGTH(
+        'dbo.LeaveRequests',
+        'ReviewedAtUtc'
+    ) IS NULL
+    BEGIN
+        ALTER TABLE dbo.LeaveRequests
+        ADD ReviewedAtUtc DATETIME2 NULL;
+
+        PRINT N'Da them cot ReviewedAtUtc';
+    END;
+
+    -- Manager xu ly don
+    IF COL_LENGTH(
+        'dbo.LeaveRequests',
+        'ReviewedByUserId'
+    ) IS NULL
+    BEGIN
+        ALTER TABLE dbo.LeaveRequests
+        ADD ReviewedByUserId UNIQUEIDENTIFIER NULL;
+
+        PRINT N'Da them cot ReviewedByUserId';
+    END;
+
+END
+ELSE
+BEGIN
+    PRINT N'Khong tim thay bang dbo.LeaveRequests';
+END;
+GO
+
+
+
+
+Sau do chạy đoạn này kiểm tra Database đã đủ chưa:
+
+-- Kiem tra cac bang cua US 3.3 va US 4.2
+
+SELECT
+    TABLE_NAME AS TenBang
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'dbo'
+  AND TABLE_NAME IN (
+      'Users',
+      'Attendances',
+      'ShiftAssignments',
+      'LeaveRequests'
+  );
+
+-- Kiem tra 3 cot moi cua US 4.2
+
+SELECT
+    COLUMN_NAME AS TenCot,
+    DATA_TYPE AS KieuDuLieu,
+    IS_NULLABLE AS ChoPhepNull
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = 'dbo'
+  AND TABLE_NAME = 'LeaveRequests'
+  AND COLUMN_NAME IN (
+      'RejectionReason',
+      'ReviewedAtUtc',
+      'ReviewedByUserId'
+  );
+
+-- Xem don nghi phep da luu
+SELECT TOP 20
+    Id,
+    UserId,
+    Reason,
+    Status,
+    RejectionReason,
+    ReviewedAtUtc,
+    ReviewedByUserId
+FROM dbo.LeaveRequests
+ORDER BY CreatedAt DESC;
+
+
+Nếu truy vấn thứ hai trả về đủ 3 dòng, nghĩa là ba cột đã có trong Database.

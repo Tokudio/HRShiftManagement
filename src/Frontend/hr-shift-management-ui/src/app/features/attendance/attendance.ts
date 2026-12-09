@@ -144,7 +144,9 @@ export class Attendance {
         this.current.set({
           openAttendance: action === 'check-in' ? record : null,
           eligibleShifts: [],
-          lastCheckedOutAttendance: action === 'check-out' ? record : this.lastAttendance(),
+          lastCheckedOutAttendance:
+            action === 'check-out' ? record : this.lastAttendance(),
+          checkInNotice: null,
         });
         this.success.set(action === 'check-in' ? 'Check-in thành công.' : 'Check-out thành công.');
         this.loadCurrent();
@@ -187,14 +189,45 @@ export class Attendance {
   }
 }
 
-function errorMessage(error: HttpErrorResponse, fallback: string): string {
+function errorMessage(
+  error: HttpErrorResponse,
+  fallback: string
+): string {
+  // Uu tien thong bao cu the tu Backend.
+  if ([400, 404, 409].includes(error.status)) {
+    const message = error.error?.message;
+
+    if (
+      typeof message === 'string' &&
+      message.trim().length > 0
+    ) {
+      return message.trim();
+    }
+  }
+
   switch (error.status) {
-    case 0: return 'Mất kết nối với máy chủ. Vui lòng kiểm tra kết nối.';
-    case 400: return 'Dữ liệu gửi đi không hợp lệ.';
-    case 401: return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
-    case 403: return 'Bạn không có quyền xem hoặc thao tác chấm công.';
-    case 404: return 'Không tìm thấy phân công hoặc phiên chấm công.';
-    case 409: return 'Trạng thái chấm công đã thay đổi hoặc ca không còn đủ điều kiện.';
-    default: return error.status >= 500 ? 'Máy chủ gặp lỗi. Vui lòng tải lại dữ liệu.' : fallback;
+    case 0:
+      return 'Mất kết nối với máy chủ.';
+
+    case 400:
+      return 'Dữ liệu gửi đi không hợp lệ.';
+
+    case 401:
+      return 'Phiên đăng nhập đã hết hạn.';
+
+    case 403:
+      return 'Bạn không có quyền chấm công.';
+
+    case 404:
+      return 'Bạn chưa được phân công vào ca này.';
+
+    case 409:
+      return 'Không thể Check-in vào thời điểm hiện tại.';
+
+    default:
+      return error.status >= 500
+        ? 'Máy chủ gặp lỗi. Vui lòng thử lại.'
+        : fallback;
   }
 }
+

@@ -1,0 +1,254 @@
+<section class="attendance-manager">
+
+  <!-- TIEU DE TRANG -->
+  <header class="attendance-page-header">
+    <p class="breadcrumb">Workspace / Theo dõi chấm công</p>
+    <h1>Theo dõi chấm công</h1>
+  </header>
+
+  <div class="attendance-page-content">
+
+    <p class="page-description">
+      Lọc theo nhân viên / thời gian và phát hiện thiếu
+      check-in hoặc check-out.
+    </p>
+
+    <!-- KHUNG DU LIEU CHAM CONG -->
+    <section class="attendance-panel">
+
+      <h2 class="panel-title">Dữ liệu chấm công</h2>
+
+      <!-- BO LOC -->
+      <form
+        class="filter-bar"
+        (ngSubmit)="applyFilters()">
+
+        <div class="filter-field employee-filter">
+          <label for="employeeId">Nhân viên</label>
+          <select
+            id="employeeId"
+            name="employeeId"
+            [(ngModel)]="employeeId">
+
+            <option value="">Tất cả nhân viên</option>
+
+            @for (employee of employees; track employee.id) {
+              <option [value]="employee.id">
+                {{ employee.fullName }}
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="fromDate">Từ ngày</label>
+          <input
+            id="fromDate"
+            name="fromDate"
+            type="date"
+            [(ngModel)]="fromDate"
+            [max]="toDate"
+            required />
+        </div>
+
+        <div class="filter-field">
+          <label for="toDate">Đến ngày</label>
+          <input
+            id="toDate"
+            name="toDate"
+            type="date"
+            [(ngModel)]="toDate"
+            [min]="fromDate"
+            required />
+        </div>
+
+        <div class="filter-buttons">
+
+          <button
+            type="submit"
+            class="btn-filter"
+            [disabled]="loading || exporting">
+            Lọc dữ liệu
+          </button>
+
+          <button
+            type="button"
+            class="btn-export"
+            (click)="exportReport()"
+            [disabled]="loading || exporting">
+
+            {{ exporting ? 'Đang xuất...' : 'Xuất báo cáo' }}
+          </button>
+
+        </div>
+
+      </form>
+
+      <!-- THONG BAO -->
+      @if (employeeError) {
+        <div class="notice notice-warning" role="alert">
+          {{ employeeError }}
+        </div>
+      }
+
+      @if (errorMessage) {
+        <div class="notice notice-error" role="alert">
+          {{ errorMessage }}
+        </div>
+      }
+
+      @if (exportMessage) {
+        <div class="notice notice-success" role="status">
+          {{ exportMessage }}
+        </div>
+      }
+
+      <!-- BANG CHAM CONG -->
+      <div class="table-container"
+           [attr.aria-busy]="loading">
+
+        <table class="attendance-table">
+
+          <thead>
+            <tr>
+              <th scope="col">Nhân viên</th>
+              <th scope="col">Ngày làm</th>
+              <th scope="col">Ca</th>
+              <th scope="col">Check-in</th>
+              <th scope="col">Check-out</th>
+              <th scope="col">Thời gian</th>
+              <th scope="col">Trạng thái</th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            @if (loading) {
+
+              <tr>
+                <td colspan="7" class="message-cell">
+                  Đang tải dữ liệu chấm công...
+                </td>
+              </tr>
+
+            } @else if (report; as data) {
+
+              @for (
+                item of data.items;
+                track item.shiftAssignmentId
+              ) {
+
+                <tr>
+
+                  <td class="employee-name">
+                    {{ item.employeeName }}
+                  </td>
+
+                  <td>
+                    {{ formatDate(item.workDate) }}
+                  </td>
+
+                  <td>
+                    {{ item.shiftName }}
+                  </td>
+
+                  <td>
+                    {{ formatTime(item.checkedInAtUtc) }}
+                  </td>
+
+                  <td>
+                    {{ formatTime(item.checkedOutAtUtc) }}
+                  </td>
+
+                  <td
+                    [class.missing-duration]="
+                      isMissing(item.status)">
+
+                    {{ durationLabel(item) }}
+                  </td>
+
+                  <td>
+                    <span
+                      class="status-text"
+                      [class.status-good]="
+                        item.status === 'Completed' && !isLate(item)"
+                      [class.status-late]="
+                        item.status === 'Completed' && isLate(item)"
+                      [class.status-missing]="
+                        isMissing(item.status)"
+                      [class.status-working]="
+                        item.status === 'InProgress'"
+                      [class.status-pending]="
+                        item.status === 'NotStarted' ||
+                        item.status === 'NotCheckedIn'">
+
+                      {{ statusLabel(item) }}
+
+                    </span>
+                  </td>
+
+                </tr>
+
+              } @empty {
+
+                <tr>
+                  <td colspan="7" class="message-cell">
+                    Không có dữ liệu chấm công trong khoảng thời gian này.
+                  </td>
+                </tr>
+
+              }
+
+            } @else {
+
+              <tr>
+                <td colspan="7" class="message-cell">
+                  Chưa có dữ liệu để hiển thị.
+                </td>
+              </tr>
+
+            }
+
+          </tbody>
+        </table>
+
+      </div>
+
+      <!-- PHAN TRANG -->
+      @if (!loading && report && report.totalCount > 0) {
+
+        <div class="table-footer">
+
+          <span class="record-count">
+            Tổng cộng: {{ report.totalCount }} bản ghi
+          </span>
+
+          <div class="pagination">
+
+            <button
+              type="button"
+              (click)="changePage(page - 1)"
+              [disabled]="page <= 1 || loading">
+              Trước
+            </button>
+
+            <span>{{ page }} / {{ totalPages }}</span>
+
+            <button
+              type="button"
+              (click)="changePage(page + 1)"
+              [disabled]="!report.hasMore || loading">
+              Sau
+            </button>
+
+          </div>
+
+        </div>
+
+      }
+
+    </section>
+
+  </div>
+
+</section>

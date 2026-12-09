@@ -1,0 +1,352 @@
+<section class="manager-leave-page">
+
+  <div class="page-content">
+
+    <p class="page-description">
+      Xử lý đơn chờ duyệt và cập nhật lịch làm việc liên quan
+    </p>
+
+    <!-- KHUNG DANH SACH -->
+    <section class="leave-panel">
+
+      <h2 class="panel-title">Yêu cầu nghỉ phép</h2>
+
+      <!-- BO LOC -->
+      <form class="filter-bar"
+            (ngSubmit)="applyFilters()">
+
+        <div class="filter-group">
+          <label for="statusFilter">Trạng thái</label>
+
+          <select
+            id="statusFilter"
+            name="statusFilter"
+            [(ngModel)]="statusFilter">
+
+            <option value="Pending">Chờ duyệt</option>
+            <option value="Approved">Đã duyệt</option>
+            <option value="Rejected">Từ chối</option>
+            <option value="All">Tất cả</option>
+
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="employeeFilter">Nhân viên</label>
+
+          <select
+            id="employeeFilter"
+            name="employeeFilter"
+            [(ngModel)]="employeeFilter">
+
+            <option value="">Tất cả nhân viên</option>
+
+            @for (employee of employees; track employee.id) {
+              <option [value]="employee.id">
+                {{ employee.fullName }}
+              </option>
+            }
+
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          class="btn-filter"
+          [disabled]="loading || !!savingId">
+          Lọc
+        </button>
+
+      </form>
+
+      <!-- THONG BAO -->
+      @if (successMessage) {
+        <p class="alert alert-success" role="status">
+          {{ successMessage }}
+        </p>
+      }
+
+      @if (errorMessage) {
+        <p class="alert alert-error" role="alert">
+          {{ errorMessage }}
+        </p>
+      }
+
+      <!-- BANG DON NGHI -->
+      <div class="table-container">
+        <table class="leave-table">
+
+          <thead>
+            <tr>
+              <th>Nhân viên</th>
+              <th>Thời gian nghỉ</th>
+              <th>Lý do</th>
+              <th>Ngày gửi</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            @if (loading) {
+              <tr>
+                <td colspan="6" class="message-cell">
+                  Đang tải dữ liệu...
+                </td>
+              </tr>
+            } @else if (report; as data) {
+
+              @for (item of data.items; track item.id) {
+                <tr>
+
+                  <td class="employee-name">
+                    {{ item.employeeName }}
+                  </td>
+
+                  <td>
+                    {{ formatTime(item.startTimeUtc) }}
+                    <span class="date-separator">–</span>
+                    {{ formatTime(item.endTimeUtc) }}
+                  </td>
+
+                  <td>{{ item.reason }}</td>
+
+                  <td>{{ formatTime(item.createdAt) }}</td>
+
+                  <td>
+                    <span
+                      class="status-text"
+                      [class.status-pending]="item.status === 'Pending'"
+                      [class.status-approved]="item.status === 'Approved'"
+                      [class.status-rejected]="item.status === 'Rejected'">
+
+                      {{ statusLabel(item.status) }}
+                    </span>
+                  </td>
+
+                  <td>
+                    @if (item.status === 'Pending') {
+                      <div class="row-actions">
+
+                        <button
+                          type="button"
+                          class="action-approve"
+                          (click)="openApprove(item)"
+                          [disabled]="!!savingId">
+                          Duyệt
+                        </button>
+
+                        <span class="action-divider">·</span>
+
+                        <button
+                          type="button"
+                          class="action-reject"
+                          (click)="openReject(item)"
+                          [disabled]="!!savingId">
+                          Từ chối
+                        </button>
+
+                      </div>
+                    } @else {
+                      <span class="completed-label">
+                        Đã xử lý
+                      </span>
+                    }
+                  </td>
+
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="message-cell">
+                    Không có đơn nghỉ phép phù hợp.
+                  </td>
+                </tr>
+              }
+
+            }
+
+          </tbody>
+        </table>
+      </div>
+
+      <!-- PHAN TRANG -->
+      @if (!loading && report && report.totalCount > pageSize) {
+
+        <div class="table-footer">
+
+          <span>
+            Tổng cộng {{ report.totalCount }} đơn
+          </span>
+
+          <div class="pagination">
+
+            <button
+              type="button"
+              (click)="changePage(page - 1)"
+              [disabled]="page <= 1">
+              Trước
+            </button>
+
+            <span>{{ page }} / {{ totalPages }}</span>
+
+            <button
+              type="button"
+              (click)="changePage(page + 1)"
+              [disabled]="page >= totalPages">
+              Sau
+            </button>
+
+          </div>
+        </div>
+
+      }
+
+      <!-- GHI CHU -->
+      <p class="note-text">
+        Khi từ chối, bắt buộc nhập lý do.
+        Đơn được duyệt sẽ loại nhân viên khỏi ca tương ứng.
+      </p>
+
+    </section>
+
+  </div>
+
+  <!-- POPUP PHE DUYET -->
+  @if (approvingRequest; as request) {
+
+    <div class="modal-backdrop">
+      <section
+        class="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="approve-title">
+
+        <div class="modal-header">
+          <h2 id="approve-title">Xác nhận phê duyệt</h2>
+        </div>
+
+        <div class="modal-body">
+
+          <p>
+            Bạn muốn phê duyệt đơn nghỉ phép của
+            <strong>{{ request.employeeName }}</strong>?
+          </p>
+
+          <p>
+            Nhân viên sẽ được gỡ khỏi những ca
+            làm việc trùng thời gian nghỉ.
+          </p>
+
+          @if (actionError) {
+            <p class="alert alert-error" role="alert">
+              {{ actionError }}
+            </p>
+          }
+
+        </div>
+
+        <div class="modal-actions">
+
+          <button
+            type="button"
+            class="btn-cancel"
+            (click)="closeDialog()"
+            [disabled]="!!savingId">
+            Hủy
+          </button>
+
+          <button
+            type="button"
+            class="btn-confirm-approve"
+            (click)="confirmApprove()"
+            [disabled]="!!savingId">
+            {{ savingId ? 'Đang xử lý...' : 'Phê duyệt' }}
+          </button>
+
+        </div>
+
+      </section>
+    </div>
+  }
+
+  <!-- POPUP TU CHOI -->
+  @if (rejectingRequest; as request) {
+
+    <div class="modal-backdrop">
+      <section
+        class="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reject-title">
+
+        <div class="modal-header">
+          <h2 id="reject-title">Từ chối đơn nghỉ phép</h2>
+        </div>
+
+        <div class="modal-body">
+
+          <p>
+            Nhân viên:
+            <strong>{{ request.employeeName }}</strong>
+          </p>
+
+          <form
+            id="rejectForm"
+            (ngSubmit)="confirmReject()">
+
+            <label for="rejectionReason">
+              Lý do từ chối *
+            </label>
+
+            <textarea
+              id="rejectionReason"
+              name="rejectionReason"
+              [(ngModel)]="rejectionReason"
+              [maxlength]="maxReasonLength"
+              rows="4"
+              required
+              placeholder="Nhập lý do từ chối...">
+            </textarea>
+
+            <small>
+              {{ rejectionReasonLength }} /
+              {{ maxReasonLength }} ký tự
+            </small>
+
+          </form>
+
+          @if (actionError) {
+            <p class="alert alert-error" role="alert">
+              {{ actionError }}
+            </p>
+          }
+
+        </div>
+
+        <div class="modal-actions">
+
+          <button
+            type="button"
+            class="btn-cancel"
+            (click)="closeDialog()"
+            [disabled]="!!savingId">
+            Hủy
+          </button>
+
+          <button
+            type="submit"
+            form="rejectForm"
+            class="btn-confirm-reject"
+            [disabled]="!canReject">
+            {{ savingId ? 'Đang xử lý...' : 'Xác nhận từ chối' }}
+          </button>
+
+        </div>
+
+      </section>
+    </div>
+
+  }
+
+</section>

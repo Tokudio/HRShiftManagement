@@ -1,0 +1,372 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+/* KHU VUC TRANG */
+.attendance-manager {
+  min-height: 100%;
+  background: #f7f8fc;
+  color: #20263a;
+  font-family: inherit;
+}
+
+/* HEADER */
+.attendance-page-header {
+  background: #ffffff;
+  border-bottom: 1px solid #edf0f5;
+  padding: 18px 26px 16px;
+
+  .breadcrumb {
+    margin: 0 0 7px;
+    font-size: 12px;
+    color: #9ca3af;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #171c2e;
+  }
+}
+
+.attendance-page-content {
+  padding: 22px 26px;
+}
+
+.page-description {
+  margin: 0 0 30px;
+  font-size: 13px;
+  color: #888fa0;
+  line-height: 1.6;
+}
+
+/* KHUNG BANG */
+.attendance-panel {
+  min-height: 430px;
+  background: #ffffff;
+  border: 1px solid #eceef4;
+  border-radius: 14px;
+  padding: 22px 22px 28px;
+  box-shadow: 0 5px 22px rgba(26, 37, 75, 0.025);
+}
+
+.panel-title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #252b3c;
+}
+
+/* BO LOC */
+.filter-bar {
+  display: grid;
+  grid-template-columns:
+    minmax(155px, 1.25fr)
+    minmax(130px, 1fr)
+    minmax(130px, 1fr)
+    auto;
+
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 28px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #34394a;
+  }
+
+  select,
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 39px;
+    padding: 0 12px;
+
+    border: 1px solid #e3e6ee;
+    border-radius: 7px;
+
+    background: #ffffff;
+    color: #626b7d;
+
+    font-family: inherit;
+    font-size: 12px;
+
+    outline: none;
+
+    &:focus {
+      border-color: #5b4fe5;
+      box-shadow: 0 0 0 3px rgba(91, 79, 229, 0.1);
+    }
+  }
+}
+
+.filter-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  button {
+    min-height: 39px;
+    padding: 0 15px;
+    border-radius: 7px;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.btn-filter {
+  border: 1px solid #5749df;
+  background: #5749df;
+  color: #ffffff;
+
+  &:hover:not(:disabled) {
+    background: #4738ca;
+  }
+}
+
+.btn-export {
+  border: 1px solid #e4e6ed;
+  background: #ffffff;
+  color: #34394a;
+
+  &:hover:not(:disabled) {
+    background: #f6f7fb;
+  }
+}
+
+/* BANG DU LIEU */
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.attendance-table {
+  width: 100%;
+  min-width: 730px;
+
+  border-collapse: collapse;
+  text-align: left;
+
+  thead {
+    background: #fbfcfe;
+  }
+
+  th {
+    padding: 13px 10px;
+    color: #626a7b;
+
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    border-bottom: 1px solid #e9ecf2;
+  }
+
+  td {
+    padding: 15px 10px;
+
+    font-size: 12px;
+    color: #535c6d;
+
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background: #fafbff;
+    }
+
+    &:last-child td {
+      border-bottom: 1px solid #edf0f5;
+    }
+  }
+}
+
+.employee-name {
+  color: #293143 !important;
+  font-weight: 500;
+}
+
+/* TRANG THAI */
+.status-text {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-good {
+  color: #1ab879;
+}
+
+.status-late {
+  color: #e49a26;
+}
+
+.status-missing {
+  color: #e45c60;
+}
+
+.status-working {
+  color: #4f65db;
+}
+
+.status-pending {
+  color: #8a92a1;
+}
+
+.missing-duration {
+  color: #dc6565 !important;
+}
+
+.message-cell {
+  text-align: center;
+  padding: 48px 16px !important;
+  color: #9099a8 !important;
+}
+
+/* THONG BAO */
+.notice {
+  margin-bottom: 14px;
+  padding: 10px 13px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.notice-warning {
+  color: #916118;
+  background: #fff9e9;
+  border: 1px solid #f5e7b8;
+}
+
+.notice-error {
+  color: #b73742;
+  background: #fff2f3;
+  border: 1px solid #f5d2d5;
+}
+
+.notice-success {
+  color: #187a55;
+  background: #eefbf4;
+  border: 1px solid #c6ecd8;
+}
+
+/* PHAN TRANG */
+.table-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.record-count {
+  font-size: 12px;
+  color: #9299a6;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  span {
+    color: #636b7b;
+    font-size: 12px;
+  }
+
+  button {
+    padding: 7px 12px;
+    background: #ffffff;
+    border: 1px solid #e1e4eb;
+    border-radius: 6px;
+    color: #4b5364;
+
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #f4f5fb;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
+}
+
+/* RESPONSIVE */
+@media (max-width: 1150px) {
+  .filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-buttons {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .attendance-page-header {
+    padding: 16px;
+  }
+
+  .attendance-page-content {
+    padding: 16px;
+  }
+
+  .attendance-panel {
+    padding: 16px;
+    min-height: 360px;
+  }
+
+  .page-description {
+    margin-bottom: 20px;
+  }
+
+  .filter-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-buttons {
+    grid-column: auto;
+    flex-wrap: wrap;
+
+    button {
+      flex: 1;
+    }
+  }
+
+  .table-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
