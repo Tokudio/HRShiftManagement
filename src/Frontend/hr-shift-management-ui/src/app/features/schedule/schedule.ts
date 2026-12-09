@@ -1,3 +1,14 @@
+import { DestroyRef } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+import {
+  ManagerLeaveRequestService
+} from '../../core/services/manager-leave-request.service';
+
+import {
+  ManagerLeaveRequestItem
+} from '../../core/models/manager-leave-request.model';
+
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -33,6 +44,13 @@ interface CalendarDay {
 export class Schedule implements OnInit {
 
   private service = inject(ShiftAssignmentService);
+  private leaveService = inject(ManagerLeaveRequestService);
+  private destroyRef = inject(DestroyRef);
+  checkingLeaveRequests = false;
+  leaveRequestsChecked = false;
+  // Luu nhan vien co don nghi duoc duyet trung ca
+  private approvedLeaveByEmployee = new Map<string, ManagerLeaveRequestItem>();
+  private leaveCheckVersion = 0;
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
@@ -224,13 +242,165 @@ export class Schedule implements OnInit {
   }
 
   // Mo form phan ca
-  openAssign(cell: ScheduleCell): void {
-    this.selectedCell = cell;
-    this.selectedEmployeeIds = [];
-    this.errorMessage = '';
-    this.successMessage = '';
-    this.showAssignForm = true;
+    openAssign(cell: ScheduleCell): void {
+      this.selectedCell = cell;
+      this.selectedEmployeeIds = [];
+      this.errorMessage = '';
+      this.successMessage = '';
+      this.showAssignForm = true;
+      // Kiem tra don nghi phep truoc khi cho chon nhan vien
+      void this.checkApprovedLeaveRequests(cell);
+    }
+
+private async checkApprovedLeaveRequests(
+  cell: ScheduleCell
+): Promise<void> {
+
+  const version = ++this.leaveCheckVersion;
+
+  this.checkingLeaveRequests = true;
+  this.leaveRequestsChecked = false;
+  this.approvedLeaveByEmployee.clear();
+
+  try {
+
+    const leaveRequests: ManagerLeaveRequestItem[] = [];
+
+    let page = 1;
+
+    // Lay tat ca don nghi phep tu Backend
+    while (true) {
+
+      const response = await firstValueFrom(
+        this.leaveService.getAll(page, 100)
+      );
+
+      if (
+        this.destroyRef.destroyed ||
+        version !== this.leaveCheckVersion ||
+        this.selectedCell !== cell
+      ) {
+        return;
+      }
+
+      leaveRequests.push(...response.items);
+
+      if (!response.hasMore || response.items.length === 0) {
+        break;
+      }
+
+      page++;
+    }
+
+    // Khoang thoi gian thuc te cua ca theo UTC
+    const [shiftStart, shiftEnd] =
+      this.getShiftUtcRange(cell);
+
+    for (const request of leaveRequests) {
+
+      // Chi kiem tra don da duyet
+      if (request.status !== 'Approved') {
+        continue;
+      }
+
+      const leaveStart = Date.parse(request.startTimeUtc);
+      const leaveEnd = Date.parse(request.endTimeUtc);
+
+      if (
+        Number.isFinite(leaveStart) &&
+        Number.isFinite(leaveEnd) &&
+        leaveStart < shiftEnd &&
+        leaveEnd > shiftStart
+      ) {
+        this.approvedLeaveByEmployee.set(
+          request.employeeId,
+          request
+        );
+      }
+    }
+
+    this.leaveRequestsChecked = true;
+
+    // Hien thi canh bao neu co nhan vien dang nghi
+    const blocked = this.employees.filter(
+      employee =>
+        this.approvedLeaveByEmployee.has(employee.id)
+    );
+
+    if (blocked.length > 0) {
+      this.errorMessage =
+        'Nhân viên đang có lịch nghỉ phép đã duyệt: ' +
+        blocked.map(e => e.fullName).join(', ') +
+        '. Không thể phân vào ca trùng thời gian nghỉ.';
+    }
+
+  } catch (error: any) {
+
+    if (
+      version !== this.leaveCheckVersion ||
+      this.destroyRef.destroyed
+    ) {
+      return;
+    }
+
+    // Neu khong kiem tra duoc thi khong cho phan ca
+    this.leaveRequestsChecked = false;
+
+    this.errorMessage =
+      error?.error?.message ||
+      'Không kiểm tra được lịch nghỉ phép. ' +
+      'Vui lòng thử lại trước khi phân ca.';
+
+  } finally {
+
+    if (
+      version === this.leaveCheckVersion &&
+      !this.destroyRef.destroyed
+    ) {
+      this.checkingLeaveRequests = false;
+      this.cdr.markForCheck();
+    }
   }
+}
+
+// Chuyen gio ca Viet Nam sang UTC milliseconds
+// Co xu ly ca qua dem.
+private getShiftUtcRange(
+  cell: ScheduleCell
+): [number, number] {
+
+  const [year, month, day] =
+    cell.workDate.slice(0, 10).split('-').map(Number);
+
+  const [sh, sm, ss = 0] =
+    cell.startTime.split(':').map(Number);
+
+  const [eh, em, es = 0] =
+    cell.endTime.split(':').map(Number);
+
+  const vietnamOffset = 7 * 60 * 60 * 1000;
+
+  const start = Date.UTC(
+    year, month - 1, day, sh, sm, ss
+  ) - vietnamOffset;
+
+  let end = Date.UTC(
+    year, month - 1, day, eh, em, es
+  ) - vietnamOffset;
+
+  // Neu gio ket thuc nho hon gio bat dau:
+  // Ca lam viec ket thuc vao ngay hom sau.
+  if (end < start) {
+    end += 24 * 60 * 60 * 1000;
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    throw new Error('Thời gian ca làm việc không hợp lệ.');
+  }
+
+  return [start, end];
+}
+
 
   closeAssign(): void {
     this.showAssignForm = false;
@@ -241,14 +411,15 @@ export class Schedule implements OnInit {
 
   // Chi hien thi nhan vien chua duoc phan vao ca
   get availableEmployees(): EmployeeOption[] {
-    if (!this.selectedCell) return [];
-
+    if (!this.selectedCell || !this.leaveRequestsChecked) {
+      return [];
+    }
     const assignedIds = new Set(
       this.selectedCell.employees.map(e => e.id)
     );
-
-    return this.employees.filter(
-      e => !assignedIds.has(e.id)
+    return this.employees.filter(employee =>
+      !assignedIds.has(employee.id) &&
+      !this.approvedLeaveByEmployee.has(employee.id)
     );
   }
 
@@ -256,7 +427,23 @@ export class Schedule implements OnInit {
     return this.selectedEmployeeIds.includes(id);
   }
 
+  
   toggleEmployee(id: string, checked: boolean): void {
+    if (
+      this.checkingLeaveRequests ||
+      !this.leaveRequestsChecked
+    ) {
+      this.errorMessage =
+        'Vui lòng hoàn thành kiểm tra nghỉ phép trước khi chọn.';
+      return;
+    }
+    // Khong cho chon nhan vien dang nghi phep
+    if (this.approvedLeaveByEmployee.has(id)) {
+      this.errorMessage =
+        'Nhân viên đã được duyệt nghỉ phép ' +
+        'trong thời gian của ca này.';
+      return;
+    }
     if (checked) {
       if (!this.selectedEmployeeIds.includes(id)) {
         this.selectedEmployeeIds.push(id);
@@ -267,6 +454,7 @@ export class Schedule implements OnInit {
     }
   }
 
+
   // Luu phan ca
   saveAssignment(): void {
     const cell = this.selectedCell;
@@ -275,6 +463,29 @@ export class Schedule implements OnInit {
 
     this.errorMessage = '';
 
+    // Khong cho luu khi chua kiem tra xong lich nghi
+    if (
+      this.checkingLeaveRequests ||
+      !this.leaveRequestsChecked
+    ) {
+      this.errorMessage =
+        'Chưa kiểm tra xong lịch nghỉ phép. ' +
+        'Không thể lưu phân ca.';
+      return;
+    }
+
+    // Chan neu danh sach duoc chon co nguoi dang nghi
+    const conflictingIds = this.selectedEmployeeIds.filter(
+      id => this.approvedLeaveByEmployee.has(id)
+    );
+
+    if (conflictingIds.length > 0) {
+      this.errorMessage =
+        'Không thể phân ca vì có nhân viên ' +
+        'đã được duyệt nghỉ phép trong thời gian này.';
+      return;
+    }
+    
     if (this.selectedEmployeeIds.length === 0) {
       this.errorMessage = 'Hãy chọn ít nhất một nhân viên.';
       return;
@@ -302,6 +513,10 @@ export class Schedule implements OnInit {
         this.successMessage = 'Phân ca thành công!';
         this.loadSchedule();
         this.cdr.markForCheck();
+        this.leaveCheckVersion++;
+        this.checkingLeaveRequests = false;
+        this.leaveRequestsChecked = false;
+        this.approvedLeaveByEmployee.clear();
       },
       error: (error) => {
         this.saving = false;

@@ -162,52 +162,102 @@
   </main>
 
   <!-- Form phan nhan vien -->
+
+<!-- POPUP PHAN NHAN VIEN -->
+<div
+  class="overlay"
+  *ngIf="showAssignForm"
+  (click)="closeAssign()">
+
   <div
-    class="overlay"
-    *ngIf="showAssignForm"
-    (click)="closeAssign()">
+    class="dialog"
+    *ngIf="selectedCell as cell"
+    (click)="$event.stopPropagation()">
 
+    <!-- TIEU DE POPUP -->
+    <div class="dialog-header">
+      <h2>Phân nhân viên vào ca</h2>
+
+      <button
+        type="button"
+        (click)="closeAssign()"
+        [disabled]="saving">
+        ✕
+      </button>
+    </div>
+
+    <!-- THONG TIN CA -->
+    <p>
+      <strong>Ca:</strong>
+      {{ cell.shiftName }}
+    </p>
+
+    <p>
+      <strong>Ngày:</strong>
+      {{ cell.workDate }}
+    </p>
+
+    <p>
+      <strong>Thời gian:</strong>
+      {{ formatTime(cell.startTime) }}
+      -
+      {{ formatTime(cell.endTime) }}
+    </p>
+
+    <span
+      class="overnight-label"
+      *ngIf="cell.endTime.slice(0, 5) < cell.startTime.slice(0, 5)">
+      (+1 ngày)
+    </span>
+
+    <p>
+      <strong>Hiện tại:</strong>
+      {{ cell.assignedCount }}/{{ cell.maxEmployees }}
+      nhân viên
+    </p>
+
+    <hr />
+
+    <h3>Chọn nhân viên</h3>
+
+    <!-- DANG KIEM TRA NGHI PHEP -->
     <div
-      class="dialog"
-      *ngIf="selectedCell as cell"
-      (click)="$event.stopPropagation()">
+      class="notice"
+      *ngIf="checkingLeaveRequests"
+      role="status">
 
-      <div class="dialog-header">
-        <h2>Phân nhân viên vào ca</h2>
-        <button (click)="closeAssign()">✕</button>
+      Đang kiểm tra lịch nghỉ phép đã duyệt
+      của nhân viên...
+
+    </div>
+
+    <!-- KHONG KIEM TRA DUOC -->
+    <div
+      class="notice error"
+      *ngIf="!checkingLeaveRequests && !leaveRequestsChecked"
+      role="alert">
+
+      Chưa xác minh được lịch nghỉ phép.
+      Không thể phân ca cho đến khi kiểm tra thành công.
+
+    </div>
+
+    <!-- DA KIEM TRA THANH CONG -->
+    <ng-container *ngIf="leaveRequestsChecked">
+
+      <div class="notice success" role="status">
+        Đã kiểm tra lịch nghỉ phép.
+        Chỉ hiển thị nhân viên có thể phân vào ca.
       </div>
 
-      <p><strong>Ca:</strong> {{ cell.shiftName }}</p>
-      <p><strong>Ngày:</strong> {{ cell.workDate }}</p>
-
-      <p>
-        <strong>Thời gian:</strong>
-        {{ formatTime(cell.startTime) }}
-        -
-        {{ formatTime(cell.endTime) }}
-      </p>
-
-      <span
-        class="overnight-label"
-        *ngIf="cell.endTime.slice(0, 5) < cell.startTime.slice(0, 5)">
-        (+1 ngày)
-      </span>
-
-      <p>
-        <strong>Hiện tại:</strong>
-        {{ cell.assignedCount }}/{{ cell.maxEmployees }}
-        nhân viên
-      </p>
-
-      <hr />
-
-      <h3>Chọn nhân viên</h3>
-
+      <!-- KHONG CO NHAN VIEN PHU HOP -->
       <p *ngIf="availableEmployees.length === 0">
-        Không còn nhân viên để chọn.
+        Không còn nhân viên phù hợp để phân vào ca này.
       </p>
 
+      <!-- DANH SACH NHAN VIEN DUOC PHEP CHON -->
       <div class="employee-options">
+
         <label
           class="employee-option"
           *ngFor="let employee of availableEmployees">
@@ -215,6 +265,7 @@
           <input
             type="checkbox"
             [checked]="isSelected(employee.id)"
+            [disabled]="saving"
             (change)="toggleEmployee(
               employee.id,
               $any($event.target).checked
@@ -227,30 +278,60 @@
           </span>
 
         </label>
+
       </div>
 
       <p class="selected-count">
-        Đã chọn: {{ selectedEmployeeIds.length }} nhân viên
+        Đã chọn:
+        {{ selectedEmployeeIds.length }} nhân viên
       </p>
 
-      <div class="notice error" *ngIf="errorMessage">
-        {{ errorMessage }}
-      </div>
+    </ng-container>
 
-      <div class="dialog-actions">
-        <button (click)="closeAssign()">
-          Hủy
-        </button>
+    <!-- CANH BAO VA LOI -->
+    <div
+      class="notice error"
+      *ngIf="errorMessage"
+      role="alert">
 
-        <button
-          class="primary-button"
-          [disabled]="saving || selectedEmployeeIds.length === 0"
-          (click)="saveAssignment()">
-          {{ saving ? 'Đang lưu...' : 'Lưu phân ca' }}
-        </button>
-      </div>
+      {{ errorMessage }}
 
     </div>
+
+    <!-- NUT THAO TAC -->
+    <div class="dialog-actions">
+
+      <button
+        type="button"
+        (click)="closeAssign()"
+        [disabled]="saving">
+        Hủy
+      </button>
+
+      <button
+        type="button"
+        class="primary-button"
+        [disabled]="
+          saving ||
+          checkingLeaveRequests ||
+          !leaveRequestsChecked ||
+          selectedEmployeeIds.length === 0
+        "
+        (click)="saveAssignment()">
+
+        {{
+          saving
+            ? 'Đang lưu...'
+            : 'Lưu phân ca'
+        }}
+
+      </button>
+
+    </div>
+
   </div>
+
+</div>
+
 
 </div>

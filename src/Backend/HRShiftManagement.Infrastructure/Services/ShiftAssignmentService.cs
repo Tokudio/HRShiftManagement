@@ -21,12 +21,17 @@ public class ShiftAssignmentService : IShiftAssignmentService
 {
     private readonly ApplicationDbContext _db;
     private readonly NotificationPublisher _notifications;
+    private readonly ILeaveRequestLock? _requestLock;
 
-    public ShiftAssignmentService(ApplicationDbContext db, NotificationPublisher notifications)
+
+    public ShiftAssignmentService(
+        ApplicationDbContext db, NotificationPublisher notifications, ILeaveRequestLock? requestLock = null)
     {
         _db = db;
         _notifications = notifications;
+        _requestLock = requestLock;
     }
+
 
     // =====================================================
     // US 2.2 - 1. Lay danh sach nhan vien dang hoat dong
@@ -199,6 +204,24 @@ public class ShiftAssignmentService : IShiftAssignmentService
             await _db.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable, ct);
 
+        // Dong bo viec phan ca voi viec duyet nghi phep.
+        // Lay khoa theo thu tu co dinh de giam deadlock.
+        if (_db.Database.IsSqlServer())
+        {
+            if (_requestLock is null)
+            {
+                throw new InvalidOperationException(
+                    "Chua cau hinh khoa dong bo nghi phep.");
+            }
+
+            foreach (var employeeId in ids.OrderBy(id => id))
+            {
+                await _requestLock.AcquireAsync(
+                    employeeId,
+                    ct);
+            }
+        }
+
         // Tim ca lam viec
         var shift = await _db.Shifts
             .FirstOrDefaultAsync(
@@ -223,6 +246,54 @@ public class ShiftAssignmentService : IShiftAssignmentService
                 "Co nhan vien khong ton tai, khong hoat dong " +
                 "hoac khong thuoc vai tro Employee.");
         }
+
+
+        // ==========================================
+        // KHONG PHAN CA TRUNG NGHI PHEP DA DUYET
+        // ==========================================
+
+        // Tao khoang thoi gian thuc te cua ca.
+        // Ho tro gio Viet Nam va ca qua dem.
+        var targetAssignment = new ShiftAssignment
+        {
+            ShiftId = shift.Id,
+            Shift = shift,
+            WorkDate = request.WorkDate
+        };
+
+        var (shiftStartUtc, shiftEndUtc) =
+            ShiftScheduleTime.GetScheduledWindow(
+                targetAssignment);
+
+        // Tim nhan vien co don Approved trung gio.
+        var employeesOnLeave = await _db.LeaveRequests
+            .AsNoTracking()
+            .Where(r =>
+                ids.Contains(r.UserId) &&
+                r.Status == LeaveRequestStatus.Approved &&
+                r.StartTimeUtc < shiftEndUtc &&
+                r.EndTimeUtc > shiftStartUtc)
+            .Select(r => r.UserId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        // Neu co bat ky nhan vien nao dang nghi,
+        // huy toan bo yeu cau phan ca.
+        if (employeesOnLeave.Count > 0)
+        {
+            var employeeNames = await _db.Users
+                .AsNoTracking()
+                .Where(u => employeesOnLeave.Contains(u.Id))
+                .Select(u => u.FullName)
+                .ToListAsync(ct);
+
+            throw new ShiftConflictException(
+                "Không thể phân ca cho nhân viên: " +
+                string.Join(", ", employeeNames) +
+                ". Nhân viên đã được duyệt nghỉ phép " +
+                "trong khoảng thời gian của ca làm việc.");
+        }
+
 
         // Kiem tra so luong nhan vien toi da
         var currentCount = await _db.ShiftAssignments
