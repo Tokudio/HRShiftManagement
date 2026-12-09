@@ -64,10 +64,104 @@ public sealed class AttendanceServiceTests : IAsyncLifetime
     public async Task CheckInRejectsTimesOutsideWindow(int boundary)
     {
         var assignment = await AddAssignmentAsync(_employee);
-        _clock.Now = boundary < 0 ? Start.AddTicks(-1) : End.AddTicks(boundary);
+        _clock.Now = boundary < 0 ? Start.AddMinutes(-30).AddTicks(-1) : End.AddTicks(boundary);
 
         await Assert.ThrowsAsync<AttendanceConflictException>(() => Service.CheckInAsync(_employee.Id, assignment.Id, Ct));
         Assert.False(await Db.Attendances.AnyAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(0, 29, 59, 0, false, false)]
+    [InlineData(0, 30, 0, -1, false, false)]
+    [InlineData(0, 30, 0, 0, true, false)]
+    [InlineData(0, 45, 0, 0, true, false)]
+    [InlineData(0, 59, 59, 0, true, false)]
+    [InlineData(1, 0, 0, 0, true, false)]
+    [InlineData(1, 0, 0, 1, true, true)]
+    [InlineData(1, 0, 1, 0, true, true)]
+    [InlineData(9, 59, 59, 0, true, true)]
+    [InlineData(10, 0, 0, 0, false, false)]
+    [InlineData(10, 0, 1, 0, false, false)]
+    public async Task EligibilityAndCheckInMatchAtVietnamTimeBoundaries(
+        int hour, int minute, int second, int ticks, bool eligible, bool late)
+    {
+        var assignment = await AddAssignmentAsync(_employee, startTime: new TimeOnly(8, 0));
+        _clock.Now = Utc(hour, minute).AddSeconds(second).AddTicks(ticks);
+
+        var current = await Service.GetCurrentAsync(_employee.Id, Ct);
+        Assert.Equal(_clock.Now, current.ServerTimeUtc);
+        if (!eligible)
+        {
+            Assert.Empty(current.EligibleShifts);
+            if (_clock.Now < Utc(0, 30))
+            {
+                Assert.Equal(Utc(0, 30), current.NextCheckInTransitionUtc);
+                Assert.Contains("07:30", current.CheckInNotice);
+            }
+            await Assert.ThrowsAsync<AttendanceConflictException>(() => Service.CheckInAsync(_employee.Id, assignment.Id, Ct));
+            Assert.Empty(await Db.Attendances.ToListAsync(Ct));
+            return;
+        }
+
+        Assert.Equal(assignment.Id, Assert.Single(current.EligibleShifts).ShiftAssignmentId);
+        Assert.Equal(End, current.NextCheckInTransitionUtc);
+        var result = await Service.CheckInAsync(_employee.Id, assignment.Id, Ct);
+        Assert.Equal(_clock.Now, result.CheckedInAtUtc);
+        Assert.Equal(Utc(1), result.ScheduledStartUtc);
+        Assert.Equal(late, result.IsLate);
+        Assert.Equal(_clock.Now.UtcDateTime, (await Db.Attendances.AsNoTracking().SingleAsync(Ct)).CheckedInAtUtc);
+    }
+
+    [Fact]
+    public async Task OvernightShiftOpensAt2130AndKeepsItsScheduledEnd()
+    {
+        var assignment = await AddAssignmentAsync(_employee, overnight: true);
+        _clock.Now = Utc(14, 30).AddTicks(-1);
+        Assert.Empty((await Service.GetCurrentAsync(_employee.Id, Ct)).EligibleShifts);
+        _clock.Now = Utc(14, 30);
+        var eligible = Assert.Single((await Service.GetCurrentAsync(_employee.Id, Ct)).EligibleShifts);
+        Assert.Equal(OvernightEnd, eligible.ScheduledEndUtc);
+        var record = await Service.CheckInAsync(_employee.Id, assignment.Id, Ct);
+        Assert.False(record.IsLate);
+        Assert.Equal(WorkDate, record.WorkDate);
+    }
+
+    [Fact]
+    public async Task ShiftAt0015BecomesEligibleAt2345OnThePreviousWorkDay()
+    {
+        var assignment = await AddAssignmentAsync(_employee, startTime: new TimeOnly(0, 15), endTime: new TimeOnly(8, 15));
+        var opens = Utc(16, 45).AddDays(-1);
+        _clock.Now = opens.AddTicks(-1);
+        var before = await Service.GetCurrentAsync(_employee.Id, Ct);
+        Assert.Empty(before.EligibleShifts);
+        Assert.Equal(opens, before.NextCheckInTransitionUtc);
+        Assert.Contains("23:45 ngày 14/01/2027", before.CheckInNotice);
+
+        _clock.Now = opens;
+        Assert.Equal(assignment.Id, Assert.Single((await Service.GetCurrentAsync(_employee.Id, Ct)).EligibleShifts).ShiftAssignmentId);
+        var record = await Service.CheckInAsync(_employee.Id, assignment.Id, Ct);
+        Assert.False(record.IsLate);
+        Assert.Equal(WorkDate, record.WorkDate);
+        Assert.Equal(opens.AddMinutes(30), record.ScheduledStartUtc);
+        Assert.Equal(opens, record.CheckedInAtUtc);
+    }
+
+    [Fact]
+    public async Task OverlappingEarlyWindowsRemainSelectableAndAllowOnlyOneOpenAttendance()
+    {
+        var first = await AddAssignmentAsync(_employee);
+        var second = await AddAssignmentAsync(_employee, startTime: new TimeOnly(9, 15));
+        _clock.Now = Start.AddMinutes(-15);
+        var current = await Service.GetCurrentAsync(_employee.Id, Ct);
+        Assert.Equal([first.Id, second.Id], current.EligibleShifts.Select(x => x.ShiftAssignmentId));
+
+        var record = await Service.CheckInAsync(_employee.Id, second.Id, Ct);
+        Assert.False(record.IsLate);
+        await Assert.ThrowsAsync<AttendanceConflictException>(() => Service.CheckInAsync(_employee.Id, first.Id, Ct));
+        _clock.Now = _clock.Now.AddMinutes(30).AddSeconds(59);
+        var closed = await Service.CheckOutAsync(_employee.Id, second.Id, Ct);
+        Assert.Equal(30, closed.ActualWorkingMinutes);
+        Assert.False(closed.IsLate);
     }
 
     [Fact]
@@ -330,7 +424,8 @@ public sealed class AttendanceServiceTests : IAsyncLifetime
         Assert.False(page4.HasMore);
     }
 
-    private async Task<ShiftAssignment> AddAssignmentAsync(User owner, bool overnight = false, DateOnly? workDate = null)
+    private async Task<ShiftAssignment> AddAssignmentAsync(User owner, bool overnight = false, DateOnly? workDate = null,
+        TimeOnly? startTime = null, TimeOnly? endTime = null)
     {
         var assignment = new ShiftAssignment
         {
@@ -341,8 +436,8 @@ public sealed class AttendanceServiceTests : IAsyncLifetime
             {
                 Id = Guid.NewGuid(),
                 Name = $"Ca {Guid.NewGuid():N}",
-                StartTime = overnight ? new TimeOnly(22, 0) : new TimeOnly(9, 0),
-                EndTime = overnight ? new TimeOnly(6, 0) : new TimeOnly(17, 0),
+                StartTime = startTime ?? (overnight ? new TimeOnly(22, 0) : new TimeOnly(9, 0)),
+                EndTime = endTime ?? (overnight ? new TimeOnly(6, 0) : new TimeOnly(17, 0)),
                 MinEmployees = 1,
                 MaxEmployees = 5
             }

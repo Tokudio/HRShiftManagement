@@ -22,7 +22,10 @@ export function formatWorkDate(workDate: string): string {
 export function formatAttendanceTime(timestamp: string | null): string {
   if (timestamp === null) return '—';
   const date = new Date(timestamp);
-  return `${recordedTime.format(date)} · ${formatVietnamDate(date)}`;
+  if (Number.isNaN(date.getTime())) return '—';
+  // Date của JavaScript không giữ đủ bảy chữ số thập phân của datetime2(7).
+  const fraction = timestamp.match(/T\d{2}:\d{2}:\d{2}\.(\d+)/)?.[1].replace(/0+$/, '');
+  return `${recordedTime.format(date)}${fraction ? '.' + fraction : ''} · ${formatVietnamDate(date)}`;
 }
 
 export function formatScheduledHours(startUtc: string, endUtc: string): string {

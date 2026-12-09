@@ -10,7 +10,17 @@ public sealed record AttendanceResponse(
     DateTimeOffset CheckedInAtUtc,
     DateTimeOffset? CheckedOutAtUtc,
     int? ActualWorkingMinutes,
-    string Status);
+    string Status)
+{
+    public bool IsLate => AttendancePunctuality.IsLate(CheckedInAtUtc, ScheduledStartUtc);
+}
+
+internal static class AttendancePunctuality
+{
+    // Dùng timestamp thực tế và snapshot, giữ độ chính xác dưới một giây.
+    internal static bool IsLate(DateTimeOffset checkedInAtUtc, DateTimeOffset scheduledStartUtc) =>
+        checkedInAtUtc > scheduledStartUtc;
+}
 
 public sealed record EligibleAttendanceShift(
     Guid ShiftAssignmentId,
@@ -23,7 +33,9 @@ public sealed record CurrentAttendanceResponse(
     AttendanceResponse? OpenAttendance,
     IReadOnlyList<EligibleAttendanceShift> EligibleShifts,
     AttendanceResponse? LastCheckedOutAttendance,
-    string? CheckInNotice = null);
+    string? CheckInNotice = null,
+    DateTimeOffset? ServerTimeUtc = null,
+    DateTimeOffset? NextCheckInTransitionUtc = null);
 
 public sealed record AttendanceHistoryResponse(
     IReadOnlyList<AttendanceResponse> Items,

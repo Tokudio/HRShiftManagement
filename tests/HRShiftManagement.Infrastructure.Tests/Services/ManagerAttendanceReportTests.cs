@@ -159,6 +159,49 @@ public sealed class ManagerAttendanceReportTests : IAsyncLifetime
                 default));
     }
 
+    [Theory]
+    [InlineData(-30, 0, false)]
+    [InlineData(0, 0, false)]
+    [InlineData(0, 1, true)]
+    public async Task EmployeeAndManagerUseTheSamePunctualityFromTheStoredSnapshot(int minutes, int ticks, bool late)
+    {
+        var employee = await AddEmployeeAsync("Nhân viên A");
+        var assignment = await AddAssignmentAsync(employee);
+        _clock.Now = Utc(2).AddMinutes(minutes).AddTicks(ticks);
+        var record = await new AttendanceService(_fixture.Context, _clock)
+            .CheckInAsync(employee.Id, assignment.Id, default);
+        Assert.Equal(late, record.IsLate);
+
+        assignment.Shift.StartTime = late ? new TimeOnly(10, 0) : new TimeOnly(7, 0);
+        await _fixture.Context.SaveChangesAsync();
+
+        var report = await Service.GetReportAsync(employee.Id, WorkDate, WorkDate, 1, 1, default, isLate: late);
+        var row = Assert.Single(report.Items);
+        Assert.Equal(record.CheckedInAtUtc, row.CheckedInAtUtc);
+        Assert.Equal(Utc(2), row.ScheduledStartUtc);
+        Assert.Equal(late, row.IsLate);
+        Assert.Equal(1, report.TotalCount);
+        Assert.Empty((await Service.GetReportAsync(employee.Id, WorkDate, WorkDate, 1, 1, default, isLate: !late)).Items);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PunctualityFilterRunsBeforePaginationAndExcludesMissingCheckIns(bool late)
+    {
+        var other = await AddEmployeeAsync("A");
+        await AddAssignmentAsync(other);
+        var employee = await AddEmployeeAsync("B");
+        var assignment = await AddAssignmentAsync(employee);
+        _clock.Now = Utc(2).AddTicks(late ? 1 : 0);
+        await new AttendanceService(_fixture.Context, _clock).CheckInAsync(employee.Id, assignment.Id, default);
+
+        var report = await Service.GetReportAsync(null, WorkDate, WorkDate, 1, 1, default, isLate: late);
+        Assert.Equal(employee.Id, Assert.Single(report.Items).EmployeeId);
+        Assert.Equal(1, report.TotalCount);
+        Assert.False(report.HasMore);
+    }
+
     // HELPER: TAO NHAN VIEN
     private async Task<User> AddEmployeeAsync(string name)
     {
@@ -191,7 +234,7 @@ public sealed class ManagerAttendanceReportTests : IAsyncLifetime
             Shift = new Shift
             {
                 Id = Guid.NewGuid(),
-                Name = "Ca sang",
+                Name = $"Ca sáng {Guid.NewGuid():N}",
                 StartTime = new TimeOnly(9, 0),
                 EndTime = new TimeOnly(17, 0),
                 MinEmployees = 1,

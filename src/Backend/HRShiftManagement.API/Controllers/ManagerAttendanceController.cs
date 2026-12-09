@@ -46,7 +46,8 @@ public sealed class ManagerAttendanceController(
         [FromQuery] DateOnly? toDate,
         CancellationToken ct,
         [FromQuery, Range(1, 1000000)] int page = 1,
-        [FromQuery, Range(1, 100)] int pageSize = 20)
+        [FromQuery, Range(1, 100)] int pageSize = 20,
+        [FromQuery] bool? isLate = null)
     {
         try
         {
@@ -56,7 +57,8 @@ public sealed class ManagerAttendanceController(
                 toDate,
                 page,
                 pageSize,
-                ct);
+                ct,
+                isLate);
 
             return Ok(result);
         }

@@ -201,63 +201,6 @@ export class WorkspaceLayout {
   }
 
   // ============================================
-  // TIEU DE TRANG
-  // ============================================
-
-  get title(): string {
-    const path = this.router.url;
-    
-    if (path.includes('/manager/leave-requests')) {
-      return 'Duyệt nghỉ phép';
-    }
-
-    if (path.includes('/manager/attendance')) {
-      return 'Theo dõi chấm công';
-    }
-
-    if (path.includes('/employee/notifications')) {
-      return 'Thông báo';
-    }
-
-    if (path.includes('/employee/attendance')) {
-      return 'Chấm công';
-    }
-
-    if (path.includes('/employee/leave-requests') || path.includes('/employee/shift-change-requests')) {
-      return 'Nghỉ phép & đổi ca';
-    }
-
-    if (path.includes('/employees/new')) {
-      return 'Tạo hồ sơ nhân viên';
-    }
-
-    if (
-      path.includes('/employees/') &&
-      path.includes('/edit')
-    ) {
-      return 'Chỉnh sửa hồ sơ';
-    }
-
-    if (path.includes('/employees')) {
-      return 'Nhân viên';
-    }
-
-    if (path.includes('/schedule')) {
-      return this.role === 'manager'
-        ? 'Phân nhân viên vào ca'
-        : 'Lịch làm việc của tôi';
-    }
-
-    if (path.includes('/shifts')) {
-      return 'Quản lý ca làm việc';
-    }
-
-    return this.role === 'manager'
-      ? 'Tổng quan Manager'
-      : 'Tổng quan Nhân viên';
-  }
-
-  // ============================================
   // CHU CAI DAI DIEN CHO AVATAR
   // ============================================
 

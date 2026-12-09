@@ -7,8 +7,6 @@ import {
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
 
 import {
   UserManagementService,
@@ -27,8 +25,6 @@ import {
 export class Users implements OnInit {
   private userService = inject(UserManagementService);
   private cdr = inject(ChangeDetectorRef);
-  private authService = inject(AuthService);
-  private router = inject(Router);
 
   // Danh sách tài khoản
   users: UserListItem[] = [];
@@ -73,19 +69,6 @@ export class Users implements OnInit {
   ngOnInit(): void {
     this.loadCurrentUser();
     this.loadUsers();
-  }
-
-  // Đăng xuất
-  logout(): void {
-    this.authService.logout().subscribe({
-      next: () => {
-        this.router.navigate(['/login']);
-      },
-      error: (error) => {
-        console.error('Lỗi thu hồi Refresh Token:', error);
-        this.router.navigate(['/login']);
-      }
-    });
   }
 
   // Lấy ID người đang đăng nhập

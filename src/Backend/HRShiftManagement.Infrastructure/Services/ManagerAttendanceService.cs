@@ -34,7 +34,8 @@ public sealed class ManagerAttendanceService(
         DateOnly? toDate,
         int page,
         int pageSize,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool? isLate = null)
     {
         // Khoang ngay mac dinh: 7 ngay gan nhat
         var today = ShiftScheduleTime.GetLocalDate(
@@ -169,6 +170,7 @@ public sealed class ManagerAttendanceService(
 
         // 7. Sap xep va phan trang
         var ordered = rows
+            .Where(r => isLate is null || r.IsLate == isLate)
             .OrderByDescending(r => r.WorkDate)
             .ThenBy(r => r.EmployeeName)
             .ThenBy(r => r.ScheduledStartUtc)
