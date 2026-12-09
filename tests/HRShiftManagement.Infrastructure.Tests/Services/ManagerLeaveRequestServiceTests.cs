@@ -311,7 +311,7 @@ public sealed class ManagerLeaveRequestServiceTests : IAsyncLifetime
             Shift = new Shift
             {
                 Id = Guid.NewGuid(),
-                Name = $"Ca {startHour} - {endHour}",
+                Name = $"Ca {startHour} - {endHour} {Guid.NewGuid():N}",
                 StartTime = new TimeOnly(startHour, 0),
                 EndTime = new TimeOnly(endHour, 0),
                 MinEmployees = 1,

@@ -1,5 +1,6 @@
 ﻿:host { display: block; min-width: 0; }
 .attendance { --ew-table-min: 52rem; }
+.punctuality { margin-inline-start: var(--ew-s1); }
 .today-label { display: inline-flex; align-items: center; gap: var(--ew-s2); color: var(--ew-muted); font-size: .875rem; }
 .current-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ew-s4); }
 .current-section > :not(.current-grid) { margin-bottom: var(--ew-s3); }

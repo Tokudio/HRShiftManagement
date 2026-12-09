@@ -60,10 +60,10 @@
     </div>
   </div>
 } @else {
-  <div class="workmate-layout">
+  <div class="workmate-layout workspace-shell">
 
     <!-- SIDEBAR -->
-    <aside class="sidebar">
+    <aside class="sidebar workspace-sidebar">
 
       <div class="brand">
         <h2>WORKMATE</h2>
@@ -72,14 +72,14 @@
 
       <div class="menu-title">MANAGER WORKSPACE</div>
 
-      <nav class="sidebar-menu">
+      <nav class="sidebar-menu workspace-nav" aria-label="Điều hướng quản lý">
 
         @for (item of links; track item.label) {
 
           @if (item.path) {
             <a
               [routerLink]="item.path"
-              routerLinkActive="active"
+              routerLinkActive="active" ariaCurrentWhenActive="page"
               [class.related-active]="isRelatedPathActive(item)"
               class="menu-item">
 
@@ -109,32 +109,15 @@
     </aside>
 
     <!-- MAIN CONTENT -->
-    <div class="main-area">
-
-      <header class="topbar">
-
-        <div>
-          <small>
-            Workspace / {{ title }}
-          </small>
-
-          <h2>{{ title }}</h2>
-        </div>
-
-        <div class="header-actions">
-          <span class="help-icon">?</span>
-
-          <button
-            type="button"
-            class="logout-btn"
-            (click)="logout()">
-            Đăng xuất
-          </button>
-        </div>
-
+    <div class="workspace-main">
+      <header class="topbar workspace-header">
+        <span class="workspace-title">Không gian quản lý</span>
+        <button type="button" class="workspace-logout" (click)="logout()">
+          <app-workspace-icon name="logout" /> Đăng xuất
+        </button>
       </header>
 
-      <main class="page-content">
+      <main class="page-content workspace-content">
         <router-outlet></router-outlet>
       </main>
 

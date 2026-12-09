@@ -8,6 +8,7 @@ import {
   RouterOutlet
 } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { WorkspaceIcon } from '../../../shared/workspace-icon/workspace-icon';
 
 @Component({
   selector: 'app-admin-layout',
@@ -16,7 +17,8 @@ import { AuthService } from '../../../core/services/auth.service';
     CommonModule,
     RouterLink,
     RouterLinkActive,
-    RouterOutlet
+    RouterOutlet,
+    WorkspaceIcon
   ],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss'

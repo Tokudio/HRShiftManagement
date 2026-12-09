@@ -70,6 +70,10 @@ export class ManagerAttendanceService {
       );
     }
 
+    if (filter.isLate !== undefined) {
+      params = params.set('isLate', filter.isLate);
+    }
+
     return this.http.get<ManagerAttendanceResponse>(
       this.apiUrl,
       { params }

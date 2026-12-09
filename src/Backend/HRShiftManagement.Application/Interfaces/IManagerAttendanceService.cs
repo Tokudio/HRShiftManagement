@@ -15,5 +15,6 @@ public interface IManagerAttendanceService
         DateOnly? toDate,
         int page,
         int pageSize,
-        CancellationToken ct);
+        CancellationToken ct,
+        bool? isLate = null);
 }

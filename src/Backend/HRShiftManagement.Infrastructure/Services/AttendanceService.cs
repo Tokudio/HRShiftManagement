@@ -15,6 +15,8 @@ public sealed class AttendanceService(
     ApplicationDbContext db,
     TimeProvider timeProvider) : IAttendanceService
 {
+    private const int CheckInLeadMinutes = 30;
+
     // ==========================================
     // 1. CHECK-IN
     // ==========================================
@@ -95,14 +97,10 @@ public sealed class AttendanceService(
         var (startUtc, endUtc) =
             ShiftScheduleTime.GetScheduledWindow(assignment);
 
-        // CHUA DEN GIO BAT DAU CA
-        if (now.UtcDateTime < startUtc)
+        var checkInOpenUtc = GetCheckInOpenUtc(startUtc);
+        if (now.UtcDateTime < checkInOpenUtc)
         {
-            throw new AttendanceConflictException(
-                $"Bạn chưa đến giờ Check-in. " +
-                $"Ca {assignment.Shift.Name} bắt đầu lúc " +
-                $"{assignment.Shift.StartTime:HH:mm} " +
-                $"ngày {assignment.WorkDate:dd/MM/yyyy}.");
+            throw new AttendanceConflictException(CheckInOpensAt(checkInOpenUtc));
         }
 
         // DA HET GIO LAM VIEC
@@ -271,23 +269,28 @@ public sealed class AttendanceService(
 
         // Thong bao neu khong the Check-in.
         string? checkInNotice = null;
+        DateTime? nextTransitionUtc = null;
+        var now = timeProvider.GetUtcNow();
 
         if (open is null)
         {
-            var now = timeProvider.GetUtcNow();
-
             var today =
                 ShiftScheduleTime.GetLocalDate(now);
 
             var yesterday = today.AddDays(-1);
+            var tomorrow = today.AddDays(1);
+            var nextDayStartLimit = TimeOnly.MinValue.AddMinutes(CheckInLeadMinutes);
+            nextTransitionUtc = ShiftScheduleTime.GetUtc(tomorrow, TimeOnly.MinValue);
 
-            // Lay ca hom nay va ca dem tu hom qua.
+            // Cửa sổ của ca bắt đầu ngay sau nửa đêm có thể mở từ hôm trước.
             var assignments = await GetAssignments(userId)
                 .Where(item =>
                     item.WorkDate == today ||
                     (item.WorkDate == yesterday &&
                      item.Shift.EndTime
-                        < item.Shift.StartTime))
+                        < item.Shift.StartTime) ||
+                    (item.WorkDate == tomorrow &&
+                     item.Shift.StartTime < nextDayStartLimit))
                 .OrderBy(item => item.WorkDate)
                 .ThenBy(item => item.Shift.StartTime)
                 .ThenBy(item => item.Id)
@@ -310,8 +313,7 @@ public sealed class AttendanceService(
             var checkedSet =
                 checkedAssignmentIds.ToHashSet();
 
-            ShiftAssignment? nextShift = null;
-            DateTime? nextStartUtc = null;
+            DateTime? nextOpenUtc = null;
 
             ShiftAssignment? expiredShift = null;
             DateTime? lastEndUtc = null;
@@ -327,9 +329,10 @@ public sealed class AttendanceService(
                 var (startUtc, endUtc) =
                     ShiftScheduleTime.GetScheduledWindow(
                         assignment);
+                var checkInOpenUtc = GetCheckInOpenUtc(startUtc);
 
                 // Ca dang trong khung gio Check-in.
-                if (now.UtcDateTime >= startUtc &&
+                if (now.UtcDateTime >= checkInOpenUtc &&
                     now.UtcDateTime < endUtc)
                 {
                     eligibleShifts.Add(
@@ -340,33 +343,27 @@ public sealed class AttendanceService(
                             AsUtc(startUtc),
                             AsUtc(endUtc)));
 
+                    if (endUtc < nextTransitionUtc)
+                        nextTransitionUtc = endUtc;
                     continue;
                 }
 
-                // Ca chua bat dau.
-                if (now.UtcDateTime < startUtc)
+                if (now.UtcDateTime < checkInOpenUtc)
                 {
-                    if (nextStartUtc is null ||
-                        startUtc < nextStartUtc.Value)
-                    {
-                        nextShift = assignment;
-                        nextStartUtc = startUtc;
-                    }
-
+                    if (nextOpenUtc is null || checkInOpenUtc < nextOpenUtc)
+                        nextOpenUtc = checkInOpenUtc;
                     continue;
                 }
 
-                // Ca da ket thuc.
-                if (now.UtcDateTime >= endUtc)
+                if (lastEndUtc is null || endUtc > lastEndUtc)
                 {
-                    if (lastEndUtc is null ||
-                        endUtc > lastEndUtc.Value)
-                    {
-                        expiredShift = assignment;
-                        lastEndUtc = endUtc;
-                    }
+                    expiredShift = assignment;
+                    lastEndUtc = endUtc;
                 }
             }
+
+            if (nextOpenUtc is { } nextOpen && nextOpen < nextTransitionUtc)
+                nextTransitionUtc = nextOpen;
 
             // Chi hien canh bao khi khong co ca hop le.
             if (eligibleShifts.Count == 0)
@@ -377,15 +374,9 @@ public sealed class AttendanceService(
                         "Bạn chưa được phân công " +
                         "ca làm việc hôm nay.";
                 }
-                else if (nextShift is not null)
+                else if (nextOpenUtc is { } opensAt)
                 {
-                    checkInNotice =
-                        $"Bạn chưa đến giờ Check-in. " +
-                        $"Ca {nextShift.Shift.Name} " +
-                        $"bắt đầu lúc " +
-                        $"{nextShift.Shift.StartTime:HH:mm} " +
-                        $"ngày " +
-                        $"{nextShift.WorkDate:dd/MM/yyyy}.";
+                    checkInNotice = CheckInOpensAt(opensAt);
                 }
                 else if (expiredShift is not null)
                 {
@@ -411,7 +402,9 @@ public sealed class AttendanceService(
             lastClosed is null
                 ? null
                 : ToResponse(lastClosed),
-            checkInNotice);
+            checkInNotice,
+            now,
+            nextTransitionUtc is { } transition ? AsUtc(transition) : null);
     }
 
     // ==========================================
@@ -482,6 +475,16 @@ public sealed class AttendanceService(
     private static DateTimeOffset AsUtc(
         DateTime time) =>
         new(time, TimeSpan.Zero);
+
+    private static DateTime GetCheckInOpenUtc(DateTime scheduledStartUtc) =>
+        scheduledStartUtc.AddMinutes(-CheckInLeadMinutes);
+
+    private static string CheckInOpensAt(DateTime checkInOpenUtc)
+    {
+        var local = ShiftScheduleTime.GetLocalTime(checkInOpenUtc);
+        var time = local.ToString(local.Second == 0 ? "HH:mm" : "HH:mm:ss");
+        return $"Bạn có thể chấm công từ {time} ngày {local:dd/MM/yyyy}.";
+    }
 
     private static bool ViolatesUniqueIndex(
         DbUpdateException ex,

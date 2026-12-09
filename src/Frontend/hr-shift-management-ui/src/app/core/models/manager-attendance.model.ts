@@ -24,6 +24,7 @@ export interface ManagerAttendanceRow {
   checkedInAtUtc: string | null;
   checkedOutAtUtc: string | null;
   status: ManagerAttendanceStatus;
+  isLate?: boolean | null;
 }
 
 // Du lieu tra ve tu API, co phan trang
@@ -43,6 +44,7 @@ export interface AttendanceEmployeeOption {
 
 // Bo loc du lieu cham cong
 export interface ManagerAttendanceFilter {
+  isLate?: boolean;
   employeeId: string;
   fromDate: string;
   toDate: string;

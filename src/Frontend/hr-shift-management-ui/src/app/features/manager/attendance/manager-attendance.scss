@@ -7,23 +7,12 @@
 /* KHU VUC TRANG */
 .attendance-manager {
   min-height: 100%;
-  background: #f7f8fc;
   color: #20263a;
   font-family: inherit;
 }
 
 /* HEADER */
 .attendance-page-header {
-  background: #ffffff;
-  border-bottom: 1px solid #edf0f5;
-  padding: 18px 26px 16px;
-
-  .breadcrumb {
-    margin: 0 0 7px;
-    font-size: 12px;
-    color: #9ca3af;
-  }
-
   h1 {
     margin: 0;
     font-size: 22px;
@@ -33,13 +22,13 @@
 }
 
 .attendance-page-content {
-  padding: 22px 26px;
+  margin-block-start: .5rem;
 }
 
 .page-description {
   margin: 0 0 30px;
   font-size: 13px;
-  color: #888fa0;
+  color: #53627a;
   line-height: 1.6;
 }
 
@@ -64,9 +53,8 @@
 .filter-bar {
   display: grid;
   grid-template-columns:
-    minmax(155px, 1.25fr)
-    minmax(130px, 1fr)
-    minmax(130px, 1fr)
+    minmax(135px, 1.25fr)
+    repeat(3, minmax(122px, 1fr))
     auto;
 
   gap: 14px;
@@ -335,14 +323,6 @@
 }
 
 @media (max-width: 700px) {
-  .attendance-page-header {
-    padding: 16px;
-  }
-
-  .attendance-page-content {
-    padding: 16px;
-  }
-
   .attendance-panel {
     padding: 16px;
     min-height: 360px;

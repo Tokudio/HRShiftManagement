@@ -173,13 +173,12 @@ public sealed class ShiftChangeRequestServiceTests : IAsyncLifetime
     public async Task ExistingOpenOrClosedAttendanceBlocksTheSameAssignment(bool closed)
     {
         var assignment = await AddAssignmentAsync(_employee);
-        _clock.Now = Start;
+        _clock.Now = Start.AddMinutes(-20);
         await AttendanceService.CheckInAsync(_employee.Id, assignment.Id, Ct);
         if (closed)
             await AttendanceService.CheckOutAsync(_employee.Id, assignment.Id, Ct);
 
-        // Đồng hồ vẫn trước giờ ca để xác minh riêng quy tắc Attendance.
-        _clock.Now = Start.AddMinutes(-1);
+        // Hai cửa sổ đều mở, nên Check-in sớm là lý do duy nhất chặn đổi ca.
         var error = await Assert.ThrowsAsync<ShiftChangeRequestConflictException>(
             () => Service.CreateAsync(_employee.Id, Request(assignment.Id), Ct));
         Assert.Contains("chấm công", error.Message);
@@ -191,10 +190,11 @@ public sealed class ShiftChangeRequestServiceTests : IAsyncLifetime
     {
         var assignment = await AddAssignmentAsync(_employee);
         var request = await Service.CreateAsync(_employee.Id, Request(assignment.Id), Ct);
-        _clock.Now = Start;
+        _clock.Now = Start.AddMinutes(-10);
         var attendance = await AttendanceService.CheckInAsync(_employee.Id, assignment.Id, Ct);
         Assert.Equal(assignment.Id, attendance.ShiftAssignmentId);
         Assert.Equal("CheckedIn", attendance.Status);
+        Assert.False(attendance.IsLate);
         Assert.Equal(ShiftChangeRequestStatus.Pending,
             (await Db.ShiftChangeRequests.AsNoTracking().SingleAsync(item => item.Id == request.Id, Ct)).Status);
     }

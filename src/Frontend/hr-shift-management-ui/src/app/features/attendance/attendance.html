@@ -255,6 +255,13 @@
           </div>
 
           @if (session(); as recorded) {
+            @if (recorded.isLate !== undefined) {
+              <div>
+                <span class="status" [class.pending]="recorded.isLate" [class.approved]="!recorded.isLate">
+                  {{ recorded.isLate ? 'Đi muộn' : 'Đúng giờ' }}
+                </span>
+              </div>
+            }
             @if (
               !openAttendance() ||
               recorded.shiftAssignmentId !==
@@ -406,6 +413,11 @@
                             : 'Đã check-out'
                         }}
                       </span>
+                      @if (item.isLate !== undefined) {
+                        <span class="status punctuality" [class.pending]="item.isLate" [class.approved]="!item.isLate">
+                          {{ item.isLate ? 'Đi muộn' : 'Đúng giờ' }}
+                        </span>
+                      }
                     </td>
                   </tr>
                 }

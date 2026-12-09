@@ -23,6 +23,7 @@ import {
 
 import { vietnamDate } from
   '../../../shared/time/vietnam-time';
+import { formatAttendanceTime } from '../../attendance/attendance-format';
 
 @Component({
   selector: 'app-manager-attendance',
@@ -40,6 +41,7 @@ export class ManagerAttendance implements OnInit {
   employees: AttendanceEmployeeOption[] = [];
 
   employeeId = '';
+  punctuality: '' | 'true' | 'false' = '';
   fromDate = vietnamDate(Date.now() - 6 * 86400000);
   toDate = vietnamDate(Date.now());
 
@@ -55,15 +57,9 @@ export class ManagerAttendance implements OnInit {
   page = 1;
   readonly pageSize = 20;
 
-  private readonly timeFormatter = new Intl.DateTimeFormat(
-    'vi-VN',
-    {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23'
-    }
-  );
+  private get isLateFilter(): boolean | undefined {
+    return this.punctuality === '' ? undefined : this.punctuality === 'true';
+  }
 
   ngOnInit(): void {
     this.loadEmployees();
@@ -119,7 +115,8 @@ export class ManagerAttendance implements OnInit {
       fromDate: this.fromDate,
       toDate: this.toDate,
       page: this.page,
-      pageSize: this.pageSize
+      pageSize: this.pageSize,
+      isLate: this.isLateFilter
     })
     .pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -147,6 +144,7 @@ export class ManagerAttendance implements OnInit {
 
   resetFilters(): void {
     this.employeeId = '';
+    this.punctuality = '';
     this.fromDate = vietnamDate(Date.now() - 6 * 86400000);
     this.toDate = vietnamDate(Date.now());
     this.page = 1;
@@ -187,19 +185,7 @@ export class ManagerAttendance implements OnInit {
   }
 
   // Dinh dang gio Viet Nam
-  formatTime(value: string | null): string {
-    if (!value) {
-      return '—';
-    }
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return '—';
-    }
-
-    return this.timeFormatter.format(date);
-  }
+  readonly formatTime = formatAttendanceTime;
 
   // Tinh tong thoi gian lam viec
   durationLabel(row: ManagerAttendanceRow): string {
@@ -239,14 +225,9 @@ export class ManagerAttendance implements OnInit {
     return `${hours}h ${String(minutes).padStart(2, '0')}m`;
   }
 
-  // Phat hien Check-in sau gio bat dau ca
-  isLate(row: ManagerAttendanceRow): boolean {
-    if (!row.checkedInAtUtc) {
-      return false;
-    }
-
-    return new Date(row.checkedInAtUtc).getTime() >
-      new Date(row.scheduledStartUtc).getTime();
+  punctualityLabel(row: ManagerAttendanceRow): string {
+    if (row.isLate == null) return '—';
+    return row.isLate ? 'Đi muộn' : 'Đúng giờ';
   }
 
   // Hien thi trang thai theo mau giao dien
@@ -268,7 +249,7 @@ export class ManagerAttendance implements OnInit {
         return 'Thiếu check-out';
 
       case 'Completed':
-        return this.isLate(row) ? 'Đi muộn' : 'Đi đúng';
+        return 'Đã hoàn tất';
 
       default:
         return 'Không xác định';
@@ -304,6 +285,7 @@ export class ManagerAttendance implements OnInit {
     const employeeId = this.employeeId;
     const fromDate = this.fromDate;
     const toDate = this.toDate;
+    const isLate = this.isLateFilter;
 
     this.exporting = true;
     this.errorMessage = '';
@@ -322,7 +304,8 @@ export class ManagerAttendance implements OnInit {
             fromDate,
             toDate,
             page: exportPage,
-            pageSize: 100
+            pageSize: 100,
+            isLate
           })
         );
 
@@ -349,7 +332,8 @@ export class ManagerAttendance implements OnInit {
           'Check-in',
           'Check-out',
           'Thời gian',
-          'Trạng thái'
+          'Trạng thái',
+          'Giờ vào'
         ],
         ...allRows.map(row => [
           row.employeeName,
@@ -358,7 +342,8 @@ export class ManagerAttendance implements OnInit {
           this.formatTime(row.checkedInAtUtc),
           this.formatTime(row.checkedOutAtUtc),
           this.durationLabel(row),
-          this.statusLabel(row)
+          this.statusLabel(row),
+          this.punctualityLabel(row)
         ])
       ];
 

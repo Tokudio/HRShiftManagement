@@ -1,0 +1,63 @@
+body:has(.workspace-shell) { margin: 0; }
+
+.workspace-shell {
+  --shell-navy: #19274b;
+  --shell-background: #f6f8fc;
+  --shell-text: #172033;
+  --shell-primary: #4f46e5;
+  --shell-border: #e0e6ef;
+  --shell-gutter: clamp(1rem, 2.5vw, 2rem);
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--shell-background);
+  color: var(--shell-text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+
+  *, *::before, *::after { box-sizing: border-box; }
+  .workspace-sidebar { min-width: 0; background: var(--shell-navy); }
+  .workspace-main, .workspace-content { min-width: 0; }
+  .workspace-header {
+    min-height: 4.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .5rem var(--shell-gutter);
+    border-bottom: 1px solid var(--shell-border);
+    background: #fff;
+  }
+  .workspace-title { font-size: .875rem; font-weight: 700; overflow-wrap: anywhere; }
+  .workspace-content { padding: var(--shell-gutter); }
+  .workspace-logout {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    flex: none;
+    min-height: 2.625rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--shell-border);
+    border-radius: .5rem;
+    background: #fff;
+    color: var(--shell-text);
+    font: 650 .875rem 'Segoe UI', system-ui, sans-serif;
+    cursor: pointer;
+    &:hover { background: #eef0ff; }
+  }
+  :focus-visible { outline: 2px solid var(--shell-primary); outline-offset: 3px; }
+  .workspace-sidebar :focus-visible { outline-color: #c7d2fe; outline-offset: -2px; }
+}
+
+@media (max-width: 768px) {
+  .workspace-shell {
+    grid-template-columns: minmax(0, 1fr);
+    .workspace-header { min-height: 3.75rem; }
+    .workspace-nav {
+      flex-direction: row;
+      align-items: stretch;
+      overflow-x: auto;
+      padding-block-end: .25rem;
+      > * { flex: none; white-space: nowrap; }
+    }
+  }
+}

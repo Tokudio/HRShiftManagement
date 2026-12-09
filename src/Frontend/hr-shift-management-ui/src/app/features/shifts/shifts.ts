@@ -15,7 +15,6 @@ import {
   ShiftService
 } from '../../core/services/shift.service';
 
-import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-shifts',
@@ -27,7 +26,6 @@ import { AuthService } from '../../core/services/auth.service';
 export class Shifts implements OnInit, OnDestroy {
 
   private shiftService = inject(ShiftService);
-  private authService = inject(AuthService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
@@ -338,13 +336,6 @@ loadShifts(): void {
     this.router.navigate(['/schedule']);
   }
   
-  logout(): void {
-    this.authService.logout().subscribe({
-      next: () => this.router.navigate(['/login']),
-      error: () => this.router.navigate(['/login'])
-    });
-  }
-
   private getError(error: any, fallback: string): string {
     if (error.status === 401) {
       return 'Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại.';
