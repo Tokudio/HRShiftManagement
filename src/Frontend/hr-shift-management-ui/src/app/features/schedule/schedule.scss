@@ -1,7 +1,7 @@
 :host {
   display: block;
-  min-height: 100vh;
-  font-family: Arial, sans-serif;
+  min-height: 100%;
+  font-family: inherit;
   color: #172b4d;
 }
 
@@ -10,36 +10,24 @@
 }
 
 .schedule-page {
-  background: #f4f7fd;
-  min-height: 100vh;
+  background: transparent;
+  min-height: 100%;
 }
 
-.topbar {
-  background: white;
-  padding: 20px 5%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #e2e8f0;
-
-  h2 {
-    color: #3158d5;
-    margin: 0 0 6px;
-  }
-
-  span {
-    color: #64748b;
-    font-size: 13px;
-  }
-}
 
 .container {
+  width: 100%;
   max-width: 1440px;
-  padding: 30px 20px;
-  margin: auto;
+  padding: 0;
+  margin: 0;
 }
 
 .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
   margin-bottom: 24px;
 
   h1 {
@@ -47,7 +35,15 @@
   }
 
   p {
+    margin: 0;
     color: #64748b;
+  }
+
+  .back-to-shifts {
+    color: #3158d5;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
   }
 }
 

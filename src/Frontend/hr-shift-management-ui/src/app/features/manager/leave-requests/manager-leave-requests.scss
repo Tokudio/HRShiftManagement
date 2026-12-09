@@ -581,3 +581,104 @@
     }
   }
 }
+
+/* ============================================
+   DONG BO GIAO DIEN NGHI PHEP & DOI CA
+   Chuan: Phan nhan vien vao ca
+   ============================================ */
+
+/* Tieu de chinh */
+.manager-leave-page .manager-page-heading {
+  margin-bottom: 24px;
+
+  h1 {
+    margin: 0 0 8px;
+    font-family: inherit;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #172b4d;
+  }
+
+  .page-description {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.55;
+    color: #64748b;
+  }
+}
+
+/* Tieu de khu vuc */
+.leave-panel .panel-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #172b4d;
+}
+
+/* Nhan bo loc */
+.leave-panel .filter-group label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* O chon trang thai va nhan vien */
+.leave-panel .filter-group select {
+  font-family: inherit;
+  font-size: 14px;
+}
+
+/* Nut loc */
+.leave-panel .btn-filter {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Tieu de cot bang */
+.leave-table th {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Noi dung bang */
+.leave-table td {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* Ten nhan vien va trang thai */
+.leave-table .employee-name {
+  font-weight: 600;
+}
+
+.leave-table .status-text {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Nut duyet va tu choi */
+.leave-panel .row-actions button {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Phan trang */
+.table-footer,
+.pagination span,
+.pagination button {
+  font-family: inherit;
+  font-size: 14px;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .manager-leave-page .manager-page-heading h1 {
+    font-size: 26px;
+  }
+}

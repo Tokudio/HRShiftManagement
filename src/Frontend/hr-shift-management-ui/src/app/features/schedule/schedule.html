@@ -1,23 +1,19 @@
 <div class="schedule-page">
 
-  <header class="topbar">
-    <div>
-      <h2>HRShiftManagement</h2>
-      <span>Hệ thống quản lý nhân sự và ca làm việc</span>
-    </div>
+  <div class="container">
 
-    <button (click)="backToShifts()">
-      Quản lý ca làm việc
-    </button>
-  </header>
-
-  <main class="container">
-
-    <div class="heading">
+    <div class="heading manager-page-heading">
       <div>
         <h1>Lịch phân ca nhân viên</h1>
         <p>Phân công và theo dõi lịch làm việc</p>
       </div>
+
+      <button
+        type="button"
+        class="back-to-shifts"
+        (click)="backToShifts()">
+        Quản lý ca làm việc
+      </button>
     </div>
 
     <section class="toolbar">
@@ -159,7 +155,7 @@
       </div>
     </section>
 
-  </main>
+ </div> 
 
   <!-- Form phan nhan vien -->
 
