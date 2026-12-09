@@ -26,6 +26,7 @@ export class Attendance {
   private readonly sessionToken = localStorage.getItem('access_token');
   private readonly sessionEnded = new Subject<void>();
   private historyRequest?: Subscription;
+  private currentRefreshTimer?: number;
   private historyPage = 1;
 
   readonly current = signal<CurrentAttendance | null>(null);
@@ -61,6 +62,7 @@ export class Attendance {
   readonly duration = formatWorkingMinutes;
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.clearCurrentRefresh());
     this.refresh();
   }
 
@@ -98,6 +100,7 @@ export class Attendance {
 
   private loadCurrent(): void {
     if (!this.confirmSession()) return;
+    this.clearCurrentRefresh();
     this.today.set(formatVietnamDate(new Date()));
     this.currentLoading.set(true);
     this.currentError.set('');
@@ -107,12 +110,37 @@ export class Attendance {
         if (!this.selectedShift()) {
           this.selectedShiftId.set(result.eligibleShifts.length === 1 ? result.eligibleShifts[0].shiftAssignmentId : '');
         }
+        this.scheduleCurrentRefresh(result);
       },
       error: (error: HttpErrorResponse) => {
         if (error.status === 401 || error.status === 403) this.current.set(null);
         this.currentError.set(errorMessage(error, 'Không tải được trạng thái chấm công.'));
       },
     });
+  }
+
+  private scheduleCurrentRefresh(result: CurrentAttendance): void {
+    if (!result.nextCheckInTransitionUtc || !result.serverTimeUtc) return;
+    // Dùng mốc do Backend trả về để tránh lệch đồng hồ của trình duyệt.
+    const delay = Date.parse(result.nextCheckInTransitionUtc) - Date.parse(result.serverTimeUtc);
+    if (delay >= 0 && Number.isFinite(delay)) {
+      this.currentRefreshTimer = window.setTimeout(() => this.refreshAtTransition(), Math.max(1, delay));
+    }
+  }
+
+  private refreshAtTransition(): void {
+    this.currentRefreshTimer = undefined;
+    if (!this.confirmSession()) return;
+    if (this.saving()) {
+      this.currentRefreshTimer = window.setTimeout(() => this.refreshAtTransition(), 250);
+      return;
+    }
+    this.loadCurrent();
+  }
+
+  private clearCurrentRefresh(): void {
+    window.clearTimeout(this.currentRefreshTimer);
+    this.currentRefreshTimer = undefined;
   }
 
   private loadHistory(page: number): void {
@@ -160,6 +188,7 @@ export class Attendance {
           this.loadCurrent();
           this.loadHistory(1);
         } else if (error.status === 401 || error.status === 403) {
+          this.clearCurrentRefresh();
           this.current.set(null);
           this.history.set(null);
           this.historyRequest?.unsubscribe();
@@ -181,6 +210,7 @@ export class Attendance {
     if (this.sessionToken && this.sessionToken === localStorage.getItem('access_token')) return true;
 
     this.sessionChanged.set(true);
+    this.clearCurrentRefresh();
     this.current.set(null);
     this.history.set(null);
     this.selectedShiftId.set('');
@@ -193,18 +223,6 @@ function errorMessage(
   error: HttpErrorResponse,
   fallback: string
 ): string {
-  // Uu tien thong bao cu the tu Backend.
-  if ([400, 404, 409].includes(error.status)) {
-    const message = error.error?.message;
-
-    if (
-      typeof message === 'string' &&
-      message.trim().length > 0
-    ) {
-      return message.trim();
-    }
-  }
-
   switch (error.status) {
     case 0:
       return 'Mất kết nối với máy chủ.';
@@ -222,7 +240,7 @@ function errorMessage(
       return 'Bạn chưa được phân công vào ca này.';
 
     case 409:
-      return 'Không thể Check-in vào thời điểm hiện tại.';
+      return 'Trạng thái chấm công đã thay đổi. Vui lòng kiểm tra trạng thái mới trước khi thao tác lại.';
 
     default:
       return error.status >= 500

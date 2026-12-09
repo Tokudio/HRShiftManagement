@@ -8,6 +8,10 @@
   box-sizing: border-box;
 }
 
+.employee-page {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .page-intro p {
   color: #8491a6;
   font-size: 13px;

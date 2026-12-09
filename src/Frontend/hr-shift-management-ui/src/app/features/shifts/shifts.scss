@@ -1,42 +1,10 @@
 :host {
   display: block;
-  min-height: 100vh;
-  font-family: Arial, sans-serif;
-  color: #1e293b;
+  min-width: 0;
 }
 
 * {
   box-sizing: border-box;
-}
-
-.page {
-  min-height: 100vh;
-  background: #f3f6fc;
-}
-
-.header {
-  background: #ffffff;
-  padding: 20px 6%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #e2e8f0;
-
-  h2 {
-    color: #3159db;
-    margin: 0 0 6px;
-  }
-
-  p {
-    margin: 0;
-    color: #64748b;
-  }
-}
-
-.container {
-  max-width: 1200px;
-  margin: auto;
-  padding: 35px 20px;
 }
 
 .title-row {
@@ -67,13 +35,8 @@ button:disabled {
 }
 
 .btn-primary {
-  background: #3159db;
+  background: var(--shell-primary);
   color: white;
-}
-
-.logout {
-  background: #fee2e2;
-  color: #b91c1c;
 }
 
 .stats {
@@ -351,4 +314,3 @@ th {
     right: 16px;
   }
 }
- 

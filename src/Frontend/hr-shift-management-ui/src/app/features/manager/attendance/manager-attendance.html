@@ -56,6 +56,15 @@
             required />
         </div>
 
+        <div class="filter-field">
+          <label for="punctuality">Giờ vào</label>
+          <select id="punctuality" name="punctuality" [(ngModel)]="punctuality">
+            <option value="">Tất cả</option>
+            <option value="false">Đúng giờ</option>
+            <option value="true">Đi muộn</option>
+          </select>
+        </div>
+
         <div class="filter-buttons">
 
           <button
@@ -98,7 +107,7 @@
       }
 
       <!-- BANG CHAM CONG -->
-      <div class="table-container"
+      <div class="table-container" tabindex="0" role="region" aria-label="Bảng theo dõi chấm công"
            [attr.aria-busy]="loading">
 
         <table class="attendance-table">
@@ -112,6 +121,7 @@
               <th scope="col">Check-out</th>
               <th scope="col">Thời gian</th>
               <th scope="col">Trạng thái</th>
+              <th scope="col">Giờ vào</th>
             </tr>
           </thead>
 
@@ -120,7 +130,7 @@
             @if (loading) {
 
               <tr>
-                <td colspan="7" class="message-cell">
+                <td colspan="8" class="message-cell">
                   Đang tải dữ liệu chấm công...
                 </td>
               </tr>
@@ -164,10 +174,7 @@
                   <td>
                     <span
                       class="status-text"
-                      [class.status-good]="
-                        item.status === 'Completed' && !isLate(item)"
-                      [class.status-late]="
-                        item.status === 'Completed' && isLate(item)"
+                      [class.status-good]="item.status === 'Completed'"
                       [class.status-missing]="
                         isMissing(item.status)"
                       [class.status-working]="
@@ -180,13 +187,20 @@
 
                     </span>
                   </td>
+                  <td>
+                    <span class="status-text"
+                      [class.status-good]="item.isLate === false"
+                      [class.status-late]="item.isLate === true">
+                      {{ punctualityLabel(item) }}
+                    </span>
+                  </td>
 
                 </tr>
 
               } @empty {
 
                 <tr>
-                  <td colspan="7" class="message-cell">
+                  <td colspan="8" class="message-cell">
                     Không có dữ liệu chấm công trong khoảng thời gian này.
                   </td>
                 </tr>
@@ -196,7 +210,7 @@
             } @else {
 
               <tr>
-                <td colspan="7" class="message-cell">
+                <td colspan="8" class="message-cell">
                   Chưa có dữ liệu để hiển thị.
                 </td>
               </tr>

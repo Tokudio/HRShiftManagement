@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { AttendanceRecord, CurrentAttendance, EligibleAttendanceShift } from '../../core/models/attendance.model';
 import { formatWorkingMinutes } from './attendance-format';
@@ -54,6 +55,7 @@ describe('Chấm công của nhân viên', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     localStorage.removeItem('access_token');
     http.verify();
   });
@@ -71,6 +73,62 @@ describe('Chấm công của nhân viên', () => {
     return button;
   }
 
+  it('hiển thị giờ mở ở Việt Nam và tự hỏi lại eligibility khi đến mốc Backend trả về', () => {
+    vi.useFakeTimers();
+    render({
+      ...empty,
+      checkInNotice: 'Bạn có thể chấm công từ 23:45 ngày 14/01/2027.',
+      serverTimeUtc: '2027-01-14T16:44:59Z',
+      nextCheckInTransitionUtc: '2027-01-14T16:45:00Z',
+    });
+    expect(page.textContent).toContain('23:45 ngày 14/01/2027');
+    expect(action('Check-in').disabled).toBe(true);
+
+    vi.advanceTimersByTime(999);
+    http.expectNone(`${url}/me`);
+    vi.advanceTimersByTime(1);
+    http.expectOne(`${url}/me`).flush({
+      ...empty,
+      eligibleShifts: [{
+        ...dayShift,
+        scheduledStartUtc: '2027-01-14T17:15:00Z',
+        scheduledEndUtc: '2027-01-15T01:15:00Z',
+      }],
+    });
+    fixture.detectChanges();
+    expect(action('Check-in').disabled).toBe(false);
+    expect(page.textContent).toContain('00:15 – 08:15');
+    http.expectNone(request => request.url.endsWith('/me/history'));
+  });
+
+  it.each(['đổi phiên', 'rời trang'])('hủy timer khi %s', action => {
+    vi.useFakeTimers();
+    render({
+      ...empty,
+      serverTimeUtc: '2027-01-15T00:29:59Z',
+      nextCheckInTransitionUtc: '2027-01-15T00:30:00Z',
+    });
+    if (action === 'đổi phiên') {
+      localStorage.setItem('access_token', 'employee-b');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'access_token' }));
+    } else {
+      fixture.destroy();
+    }
+    vi.advanceTimersByTime(1000);
+    http.expectNone(`${url}/me`);
+  });
+
+  it.each([
+    ['2027-01-15T15:00:00Z', false, '22:00:00 · 15/01/2027', 'Đúng giờ'],
+    ['2027-01-15T15:00:00.0000001Z', true, '22:00:00.0000001 · 15/01/2027', 'Đi muộn'],
+  ])('dùng trạng thái Backend và hiển thị thời điểm %s đủ chính xác', (checkedInAtUtc, isLate, time, label) => {
+    const record = { ...opened, checkedInAtUtc, isLate };
+    render({ ...empty, openAttendance: record }, [record]);
+    expect(page.querySelector('.summary')?.textContent).toContain(time);
+    expect(page.querySelector('.summary')?.textContent).toContain(label);
+    expect(page.querySelector('tbody')?.textContent).toContain(label);
+  });
+
   it('hiển thị loading, trạng thái chưa Check-in và dữ liệu trống', () => {
     expect(page.textContent).toContain('Đang tải trạng thái chấm công');
     expect(page.textContent).toContain('Đang tải lịch sử chấm công');
@@ -79,7 +137,7 @@ describe('Chấm công của nhân viên', () => {
     render(empty);
 
     expect(page.textContent).toContain('Chưa check-in');
-    expect(page.textContent).toContain('Bạn không có ca đủ điều kiện Check-in.');
+    expect(page.textContent).toContain('Hiện không có ca nào đủ điều kiện Check-in.');
     expect(page.textContent).toContain('Bạn chưa có lịch sử chấm công.');
     expect(action('Check-in').disabled).toBe(true);
     expect(action('Check-out').disabled).toBe(true);
@@ -94,7 +152,7 @@ describe('Chấm công của nhân viên', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(action('Check-in').disabled).toBe(false);
-    expect(page.querySelector('.shift-name')?.textContent).toBe(nightShift.shiftName);
+    expect(page.querySelector('.shift-name')?.textContent?.trim()).toBe(nightShift.shiftName);
     expect(page.textContent).toContain('22:00 – 06:00 (+1 ngày)');
 
     action('Check-in').click();
@@ -166,7 +224,7 @@ describe('Chấm công của nhân viên', () => {
     expect(page.textContent).toContain('Đã check-out');
     expect(action('Check-out').disabled).toBe(true);
     expect(action('Check-in').disabled).toBe(false);
-    expect(page.querySelector('.shift-name')?.textContent).toBe(dayShift.shiftName);
+    expect(page.querySelector('.shift-name')?.textContent?.trim()).toBe(dayShift.shiftName);
     expect(page.querySelector('.summary')?.textContent).toContain(nightShift.shiftName);
     expect(page.querySelector('.summary')?.textContent).toContain('8 giờ 30 phút');
     http.expectNone({ method: 'POST' });
