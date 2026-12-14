@@ -95,6 +95,11 @@ export class WorkspaceLayout {
       path: '/manager/leave-requests'
     },
     {
+      label: 'Bảng tin nội bộ',
+      icon: '▤',
+      path: '/manager/internal-posts'
+    },
+    {
       label: 'Lương & hiệu suất',
       icon: '▥'
     },
@@ -134,6 +139,11 @@ export class WorkspaceLayout {
       label: 'Thông báo',
       icon: 'bell',
       path: '/employee/notifications'
+    },
+    {
+      label: 'Bảng tin nội bộ',
+      icon: 'bell',
+      path: '/employee/internal-posts'
     },
     {
       label: 'Đồng bộ lịch cá nhân',

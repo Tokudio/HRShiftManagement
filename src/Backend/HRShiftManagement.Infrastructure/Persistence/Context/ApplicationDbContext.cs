@@ -56,6 +56,19 @@ public class ApplicationDbContext : DbContext
 
 
     // ============================================
+    // US 6.4 - Bang tin noi bo
+    // ============================================
+
+    // Bang luu bai dang noi bo
+    public DbSet<InternalPost> InternalPosts
+        => Set<InternalPost>();
+
+    // Bang luu luot thich bai dang
+    public DbSet<InternalPostLike> InternalPostLikes
+        => Set<InternalPostLike>();
+
+
+    // ============================================
     // Cau hinh cac Entity
     // ============================================
 

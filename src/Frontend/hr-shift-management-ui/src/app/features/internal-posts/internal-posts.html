@@ -1,0 +1,539 @@
+<!-- ==========================================
+     US 6.4 - BANG TIN NOI BO
+     ========================================== -->
+
+<section class="internal-posts-page">
+
+  <!-- TIEU DE TRANG -->
+  <header class="page-heading manager-page-heading">
+    <div class="heading-content">
+      <h1>Bảng tin nội bộ</h1>
+      <p>
+        Cập nhật thông báo và hoạt động mới nhất
+        từ công ty.
+      </p>
+    </div>
+
+    <!-- Chi Manager / Admin duoc tao bai -->
+    <button
+      *ngIf="canManage"
+      type="button"
+      class="btn btn-primary"
+      (click)="openCreate()">
+      + Tạo bài đăng
+    </button>
+  </header>
+
+  <!-- THONG BAO THANH CONG -->
+  <div
+    *ngIf="successMessage()"
+    class="alert alert-success"
+    role="status">
+    {{ successMessage() }}
+  </div>
+
+  <!-- THONG BAO LOI -->
+  <div
+    *ngIf="errorMessage() && !formOpen() && !pendingDelete()"
+    class="alert alert-error"
+    role="alert">
+    {{ errorMessage() }}
+  </div>
+
+  <!-- DANG TAI -->
+  <div *ngIf="loading()" class="loading-state">
+    <p>Đang tải bảng tin...</p>
+  </div>
+
+  <!-- KHONG CO BAI DANG -->
+  <div
+    *ngIf="!loading() && posts().length === 0"
+    class="empty-state">
+
+    <div class="empty-icon">📢</div>
+
+    <h2>Chưa có bài đăng nào</h2>
+
+    <p>
+      Các thông báo và tin tức nội bộ
+      sẽ xuất hiện tại đây.
+    </p>
+
+    <button
+      *ngIf="canManage"
+      type="button"
+      class="btn btn-primary"
+      (click)="openCreate()">
+      Tạo bài đăng đầu tiên
+    </button>
+  </div>
+
+  <!-- ==========================================
+       DANH SACH BAI DANG
+       ========================================== -->
+
+  <div
+    *ngIf="posts().length > 0"
+    class="posts-list">
+
+    <article
+      *ngFor="let post of posts()"
+      class="post-card">
+
+      <!-- THONG TIN NGUOI DANG -->
+      <div class="post-header">
+
+        <div class="author-info">
+          <div class="author-avatar">
+            {{ post.authorName.charAt(0).toUpperCase() }}
+          </div>
+
+          <div class="author-details">
+            <strong>{{ post.authorName }}</strong>
+
+            <span class="post-time">
+              {{ post.createdAt | date:'dd/MM/yyyy HH:mm' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- NUT SUA / XOA -->
+        <div
+          *ngIf="canEdit(post)"
+          class="post-actions">
+
+          <button
+            type="button"
+            class="btn-icon"
+            title="Chỉnh sửa bài đăng"
+            (click)="openEdit(post)">
+            <span>✏️</span>
+            Sửa
+          </button>
+
+          <button
+            type="button"
+            class="btn-icon btn-danger"
+            title="Xóa bài đăng"
+            (click)="requestDelete(post)">
+            <span>🗑️</span>
+            Xóa
+          </button>
+        </div>
+      </div>
+
+      <!-- NOI DUNG BAI DANG -->
+      <div class="post-body">
+
+        <h2 class="post-title">
+          {{ post.title }}
+        </h2>
+
+        <p class="post-content">
+          {{ post.content }}
+        </p>
+
+        <!-- HINH ANH -->
+        <div
+          *ngIf="getImageUrl(post.imageUrl) as imageUrl"
+          class="post-image">
+
+          <img
+            [src]="imageUrl"
+            [alt]="'Hình ảnh bài đăng: ' + post.title"
+            loading="lazy">
+        </div>
+
+      </div>
+
+      <!-- SO LUOT THICH -->
+      <div class="post-stats">
+        <span>
+          👍 {{ post.likeCount }} lượt thích
+        </span>
+
+        <span *ngIf="post.updatedAt">
+          Đã chỉnh sửa
+        </span>
+      </div>
+
+      <!-- NUT THAO TAC -->
+      <div class="post-footer">
+
+        <button
+          type="button"
+          class="like-button"
+          [class.liked]="post.isLiked"
+          [disabled]="likingPostIds().has(post.id)"
+          (click)="toggleLike(post)">
+
+          <span>👍</span>
+
+          {{ post.isLiked ? 'Đã thích' : 'Thích' }}
+        </button>
+
+        <button
+          type="button"
+          class="detail-button"
+          (click)="viewPost(post)">
+          Xem chi tiết
+        </button>
+
+      </div>
+
+    </article>
+
+  </div>
+
+  <!-- ==========================================
+       PHAN TRANG
+       ========================================== -->
+
+  <div
+    *ngIf="posts().length > 0 || page() > 1"
+    class="pagination">
+
+    <button
+      type="button"
+      class="btn btn-outline"
+      [disabled]="page() === 1 || loading()"
+      (click)="previousPage()">
+      ← Trang trước
+    </button>
+
+    <span>Trang {{ page() }}</span>
+
+    <button
+      type="button"
+      class="btn btn-outline"
+      [disabled]="!hasMore() || loading()"
+      (click)="nextPage()">
+      Trang sau →
+    </button>
+
+  </div>
+
+</section>
+
+
+<!-- ==========================================
+     POPUP XEM CHI TIET BAI DANG
+     ========================================== -->
+
+<div
+  *ngIf="selectedPost() as post"
+  class="modal-overlay"
+  role="presentation">
+
+  <div
+    class="modal-container detail-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Chi tiết bài đăng">
+
+    <div class="modal-header">
+      <h2>Chi tiết bài đăng</h2>
+
+      <button
+        type="button"
+        class="close-button"
+        aria-label="Đóng chi tiết"
+        (click)="closeDetail()">
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-body">
+
+      <div class="detail-author">
+        <strong>{{ post.authorName }}</strong>
+
+        <span>
+          {{ post.createdAt | date:'dd/MM/yyyy HH:mm' }}
+        </span>
+      </div>
+
+      <h2 class="detail-title">
+        {{ post.title }}
+      </h2>
+
+      <p class="detail-content">
+        {{ post.content }}
+      </p>
+
+      <img
+        *ngIf="getImageUrl(post.imageUrl) as imageUrl"
+        class="detail-image"
+        [src]="imageUrl"
+        [alt]="'Hình ảnh bài đăng: ' + post.title">
+
+      <div class="detail-stats">
+        👍 {{ post.likeCount }} lượt thích
+      </div>
+
+      <div class="detail-actions">
+        <button
+          type="button"
+          class="like-button"
+          [class.liked]="post.isLiked"
+          [disabled]="likingPostIds().has(post.id)"
+          (click)="toggleLike(post)">
+          👍 {{ post.isLiked ? 'Bỏ thích' : 'Thích' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-outline"
+          (click)="closeDetail()">
+          Đóng
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<!-- ==========================================
+     POPUP TAO / CHINH SUA BAI DANG
+     ========================================== -->
+
+<div
+  *ngIf="formOpen()"
+  class="modal-overlay"
+  role="presentation">
+
+  <div
+    class="modal-container form-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Biểu mẫu bài đăng">
+
+    <div class="modal-header">
+
+      <h2>
+        {{
+          editingPostId()
+            ? 'Chỉnh sửa bài đăng'
+            : 'Tạo bài đăng mới'
+        }}
+      </h2>
+
+      <button
+        type="button"
+        class="close-button"
+        aria-label="Đóng biểu mẫu"
+        [disabled]="saving()"
+        (click)="closeForm()">
+        ✕
+      </button>
+
+    </div>
+
+    <form
+      #postForm="ngForm"
+      class="post-form"
+      (ngSubmit)="savePost()">
+
+      <!-- TIEU DE -->
+      <div class="form-group">
+
+        <label for="post-title">
+          Tiêu đề <span class="required">*</span>
+        </label>
+
+        <input
+          id="post-title"
+          name="title"
+          type="text"
+          class="form-control"
+          placeholder="Nhập tiêu đề bài đăng..."
+          [(ngModel)]="title"
+          maxlength="200"
+          required
+          [disabled]="saving()">
+
+        <small>{{ title.length }}/200 ký tự</small>
+      </div>
+
+      <!-- NOI DUNG -->
+      <div class="form-group">
+
+        <label for="post-content">
+          Nội dung <span class="required">*</span>
+        </label>
+
+        <textarea
+          id="post-content"
+          name="content"
+          class="form-control"
+          rows="7"
+          placeholder="Nhập nội dung thông báo..."
+          [(ngModel)]="content"
+          maxlength="10000"
+          required
+          [disabled]="saving()">
+        </textarea>
+
+        <small>{{ content.length }}/10000 ký tự</small>
+      </div>
+
+      <!-- HINH ANH -->
+      <div class="form-group">
+
+        <label for="post-image">
+          Hình ảnh đính kèm
+        </label>
+
+        <input
+          id="post-image"
+          type="file"
+          class="form-control file-input"
+          accept=".jpg,.jpeg,.png,.webp"
+          [disabled]="saving()"
+          (change)="onImageSelected($event)">
+
+        <small>
+          Chấp nhận JPG, PNG, WEBP. Tối đa 5MB.
+        </small>
+
+        <div
+          *ngIf="selectedImage"
+          class="selected-file">
+
+          <span>📎 {{ selectedImage.name }}</span>
+
+          <button
+            type="button"
+            [disabled]="saving()"
+            (click)="clearImage()">
+            Bỏ ảnh
+          </button>
+        </div>
+
+        <div
+          *ngIf="editingPostId() && !selectedImage"
+          class="image-options">
+
+          <label class="checkbox-label">
+            <input
+              type="checkbox"
+              name="removeImage"
+              [(ngModel)]="removeImage"
+              [disabled]="saving()">
+
+            Xóa hình ảnh hiện tại (nếu có)
+          </label>
+
+          <small *ngIf="!removeImage">
+            Nếu không chọn ảnh mới, ảnh cũ sẽ được giữ nguyên.
+          </small>
+        </div>
+
+      </div>
+
+      <!-- THONG BAO LOI TRONG FORM -->
+      <div
+        *ngIf="errorMessage()"
+        class="alert alert-error"
+        role="alert">
+        {{ errorMessage() }}
+      </div>
+
+      <!-- NUT LUU -->
+      <div class="modal-footer">
+
+        <button
+          type="button"
+          class="btn btn-outline"
+          [disabled]="saving()"
+          (click)="closeForm()">
+          Hủy
+        </button>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="saving() || postForm.invalid">
+
+          {{
+            saving()
+              ? 'Đang lưu...'
+              : editingPostId()
+                ? 'Lưu thay đổi'
+                : 'Đăng bài'
+          }}
+
+        </button>
+
+      </div>
+
+    </form>
+  </div>
+</div>
+
+
+<!-- ==========================================
+     POPUP XAC NHAN XOA
+     ========================================== -->
+
+<div
+  *ngIf="pendingDelete() as post"
+  class="modal-overlay"
+  role="presentation">
+
+  <div
+    class="modal-container confirm-modal"
+    role="alertdialog"
+    aria-modal="true"
+    aria-label="Xác nhận xóa bài đăng">
+
+    <div class="modal-header">
+      <h2>Xác nhận xóa bài đăng</h2>
+    </div>
+
+    <div class="modal-body">
+
+      <p>
+        Bạn có chắc muốn xóa bài đăng
+        <strong>{{ post.title }}</strong>?
+      </p>
+
+      <p class="delete-warning">
+        Bài đăng và toàn bộ lượt thích sẽ bị xóa.
+        Thao tác này không thể hoàn tác.
+      </p>
+
+      <div
+        *ngIf="errorMessage()"
+        class="alert alert-error"
+        role="alert">
+        {{ errorMessage() }}
+      </div>
+
+    </div>
+
+    <div class="modal-footer">
+
+      <button
+        type="button"
+        class="btn btn-outline"
+        [disabled]="saving()"
+        (click)="cancelDelete()">
+        Hủy
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-danger"
+        [disabled]="saving()"
+        (click)="confirmDelete()">
+
+        {{ saving() ? 'Đang xóa...' : 'Xóa bài đăng' }}
+
+      </button>
+
+    </div>
+
+  </div>
+</div>

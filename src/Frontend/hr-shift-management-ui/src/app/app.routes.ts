@@ -224,6 +224,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/manager/leave-requests/manager-leave-requests')
             .then(m => m.ManagerLeaveRequests)
+      },
+
+      {
+        path: 'internal-posts',
+        loadComponent: () =>
+          import('./features/internal-posts/internal-posts')
+            .then(m => m.InternalPosts)
       }
 
     ]
@@ -304,6 +311,13 @@ export const routes: Routes = [
         path: 'shift-change-requests',
         loadComponent: () =>
           import('./features/shift-change-requests/shift-change-requests').then(m => m.ShiftChangeRequests)
+      },
+
+      {
+        path: 'internal-posts',
+        loadComponent: () =>
+          import('./features/internal-posts/internal-posts')
+            .then(m => m.InternalPosts)
       }
 
     ]
@@ -357,11 +371,17 @@ export const routes: Routes = [
 
       {
         path: 'users',
-
         loadComponent: () =>
           import(
             './features/Admin/user/users'
           ).then(m => m.Users)
+      },
+
+      {
+        path: 'internal-posts',
+        loadComponent: () =>
+          import('./features/internal-posts/internal-posts')
+            .then(m => m.InternalPosts)
       }
 
     ]
