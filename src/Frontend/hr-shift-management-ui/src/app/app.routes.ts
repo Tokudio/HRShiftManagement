@@ -117,6 +117,12 @@ export const routes: Routes = [
 
     children: [
 
+      {
+        path: 'payroll',
+        canActivate: [managerGuard],
+        loadChildren: () => import('./features/payroll/payroll.routes').then(m => m.payrollRoutes)
+      },
+
       // ========================================
       // TRANG MAC DINH MANAGER
       // ========================================
@@ -301,6 +307,17 @@ export const routes: Routes = [
           import('./features/leave-requests/leave-requests').then(m => m.LeaveRequests)
       },
       {
+        path: 'achievements',
+        canActivate: [employeeGuard],
+        loadComponent: () => import('./features/achievements/employee-achievements').then(m => m.EmployeeAchievements)
+      },
+      {
+        path: 'achievements/leaderboard',
+        canActivate: [employeeGuard],
+        data: { leaderboard: true },
+        loadComponent: () => import('./features/achievements/employee-achievements').then(m => m.EmployeeAchievements)
+      },
+      {
         path: 'shift-change-requests',
         loadComponent: () =>
           import('./features/shift-change-requests/shift-change-requests').then(m => m.ShiftChangeRequests)
@@ -355,6 +372,11 @@ export const routes: Routes = [
       // QUAN LY TAI KHOAN NGUOI DUNG
       // ========================================
 
+      {
+        path: 'badges',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/achievements/admin-badges').then(m => m.AdminBadges)
+      },
       {
         path: 'users',
 

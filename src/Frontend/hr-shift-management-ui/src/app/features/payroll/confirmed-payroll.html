@@ -1,0 +1,48 @@
+<section class="pay-page">
+  <nav aria-label="Đường dẫn bảng lương"><a routerLink="..">Lịch sử bảng lương</a> / Chi tiết</nav>
+  @if (loading()) { <p class="pay-state" role="status">Đang tải bảng lương chính thức…</p> }
+  @else if (error()) {
+    <div class="pay-alert" role="alert">{{ error() }} <button type="button" class="pay-button" (click)="load()">Tải lại</button></div>
+  } @else if (result(); as view) {
+    <header class="pay-heading">
+      <div><h1>Bảng lương kỳ {{ period(view.payroll) }}</h1><p>Xác nhận lúc {{ time(view.payroll.confirmedAtUtc) }}</p>
+        <p>Mã người xác nhận: {{ view.payroll.confirmedByUserId }}</p></div>
+      <span class="pay-tag">Đã xác nhận</span>
+    </header>
+    <div class="pay-metrics">
+      <div class="pay-card"><p>Tổng nhân viên</p><strong>{{ view.payroll.totalEmployees }}</strong></div>
+      <div class="pay-card"><p>Tổng giờ làm</p><strong>{{ duration(view.payroll.totalWorkingMinutes) }}</strong></div>
+      <div class="pay-card"><p>Tổng lương đã lưu</p><strong>{{ money(view.payroll.totalAmount) }}</strong></div>
+    </div>
+    <section class="pay-card pay-evidence">
+      <h2>Chi tiết theo nhân viên</h2>
+      @if (!view.items.length) { <p class="pay-state">Không có mục nhân viên.</p> }
+      @else {
+        <div class="pay-table" tabindex="0" role="region" aria-label="Bảng lương chính thức, cuộn ngang">
+          <table>
+            <thead><tr><th scope="col">Mã NV</th><th scope="col">Họ và tên</th><th scope="col" class="pay-number">Giờ làm</th>
+              <th scope="col" class="pay-number">Mức lương/giờ</th><th scope="col" class="pay-number">Tổng tiền</th><th scope="col">Chi tiết</th></tr></thead>
+            <tbody>
+              @for (row of view.items; track row.userId) {
+                <tr><td>{{ row.employeeCodeSnapshot }}</td><td><strong>{{ row.fullNameSnapshot }}</strong></td>
+                  <td class="pay-number">{{ duration(row.totalWorkingMinutes) }}</td>
+                  <td class="pay-number">{{ row.rate ? money(row.rate.hourlyRate) : 'Không áp dụng' }}</td>
+                  <td class="pay-number">{{ money(row.totalSalary) }}</td>
+                  <td><button type="button" class="pay-button" [attr.aria-label]="'Xem chi tiết ' + row.fullNameSnapshot" (click)="detail.set(row)">Xem chi tiết</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+    @if (detail(); as row) {
+      <app-payroll-dialog [title]="row.fullNameSnapshot" (dismiss)="detail.set(null)">
+        <div class="pay-evidence">
+          <p class="pay-muted">{{ row.employeeCodeSnapshot }} · Kỳ {{ period(view.payroll) }} · Đã xác nhận</p>
+          <app-payroll-evidence [evidence]="row.evidence" [minutes]="row.totalWorkingMinutes" [rate]="row.rate" [amount]="row.totalSalary" [official]="true" />
+        </div>
+      </app-payroll-dialog>
+    }
+  }
+</section>

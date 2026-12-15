@@ -57,6 +57,10 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IEmployeeProfileService, EmployeeProfileService>();
         services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
         services.AddScoped<IUserManagementService, UserManagementService>();
+        services.AddScoped<ISalaryRateService, SalaryRateService>();
+        services.AddScoped<IPayrollService, PayrollService>();
+        services.AddScoped<IAchievementService, AchievementService>();
+        services.AddSingleton<IBadgeImageStore, BadgeImageStore>();
 
         return services;
     }
