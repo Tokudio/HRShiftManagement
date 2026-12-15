@@ -106,6 +106,123 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Badge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ImagePath")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("RewardPoints")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Badges", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Badges_Name", "TRIM([Name]) <> ''");
+
+                            t.HasCheckConstraint("CK_Badges_RewardPoints", "[RewardPoints] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeBadge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AwardedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("AwardedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AwardedPoints")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BadgeDescriptionSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("BadgeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BadgeImageSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("BadgeNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AwardedByUserId");
+
+                    b.HasIndex("BadgeId");
+
+                    b.HasIndex("UserId", "AwardedAtUtc", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.HasIndex(new[] { "UserId", "BadgeId" }, "IX_EmployeeBadges_UserId_BadgeId")
+                        .IsUnique();
+
+                    b.ToTable("EmployeeBadges", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EmployeeBadges_AwardedPoints", "[AwardedPoints] > 0");
+                        });
+                });
+
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -185,6 +302,55 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                         .HasFilter("[UserId] IS NOT NULL");
 
                     b.ToTable("EmployeeProfiles", (string)null);
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeSalaryRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<int>("EffectiveMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EffectiveYear")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "EffectiveYear", "EffectiveMonth")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EmployeeSalaryRates_UserId_EffectiveYear_EffectiveMonth");
+
+                    b.ToTable("EmployeeSalaryRates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EmployeeSalaryRates_EffectiveMonth", "[EffectiveMonth] >= 1 AND [EffectiveMonth] <= 12");
+
+                            t.HasCheckConstraint("CK_EmployeeSalaryRates_EffectiveYear", "[EffectiveYear] >= 2000 AND [EffectiveYear] <= 2100");
+
+                            t.HasCheckConstraint("CK_EmployeeSalaryRates_HourlyRate", "[HourlyRate] > 0");
+                        });
                 });
 
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.LeaveRequest", b =>
@@ -329,6 +495,139 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Notifications_ReadState", "([IsRead] = 0 AND [ReadAt] IS NULL) OR ([IsRead] = 1 AND [ReadAt] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Notifications_Type", "[Type] IN ('ShiftAssigned', 'ShiftUpdated')");
+                        });
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Payroll", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CalculationVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("ConfirmedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ConfirmedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("PeriodEndExclusive")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PreviewHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("TotalEmployees")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TotalWorkingMinutes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfirmedByUserId");
+
+                    b.HasIndex(new[] { "Year", "Month" }, "IX_Payrolls_Year_Month")
+                        .IsUnique()
+                        .IsDescending();
+
+                    b.ToTable("Payrolls", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Payrolls_Currency", "[Currency] = 'VND'");
+
+                            t.HasCheckConstraint("CK_Payrolls_Period", "[Year] BETWEEN 2000 AND 2100 AND [Month] BETWEEN 1 AND 12 AND [PeriodEndExclusive] > [PeriodStart]");
+
+                            t.HasCheckConstraint("CK_Payrolls_Totals", "[TotalEmployees] > 0 AND [TotalWorkingMinutes] >= 0 AND CAST([TotalAmount] AS decimal(18,0)) >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.PayrollItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AttendanceCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EffectiveMonthSnapshot")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EffectiveYearSnapshot")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EmployeeCodeSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FullNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal?>("HourlyRateSnapshot")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("PayrollId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("SalaryRateId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("TotalSalary")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<long>("TotalWorkingMinutes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SalaryRateId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PayrollId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PayrollItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PayrollItems_Rate", "([SalaryRateId] IS NULL AND [HourlyRateSnapshot] IS NULL AND [EffectiveYearSnapshot] IS NULL\n    AND [EffectiveMonthSnapshot] IS NULL AND [TotalWorkingMinutes] = 0 AND CAST([TotalSalary] AS decimal(18,0)) = 0)\nOR\n([SalaryRateId] IS NOT NULL AND [HourlyRateSnapshot] IS NOT NULL AND CAST([HourlyRateSnapshot] AS decimal(18,2)) > 0\n    AND [EffectiveYearSnapshot] IS NOT NULL AND [EffectiveYearSnapshot] BETWEEN 2000 AND 2100\n    AND [EffectiveMonthSnapshot] IS NOT NULL AND [EffectiveMonthSnapshot] BETWEEN 1 AND 12)");
+
+                            t.HasCheckConstraint("CK_PayrollItems_Totals", "[TotalWorkingMinutes] >= 0 AND CAST([TotalSalary] AS decimal(18,0)) >= 0 AND [AttendanceCount] >= 0");
                         });
                 });
 
@@ -616,12 +915,46 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeBadge", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AwardedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("HRShiftManagement.Domain.Entities.Badge", null)
+                        .WithMany()
+                        .HasForeignKey("BadgeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeProfile", b =>
                 {
                     b.HasOne("HRShiftManagement.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeSalaryRate", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });
@@ -646,6 +979,37 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Payroll", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.PayrollItem", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.Payroll", "Payroll")
+                        .WithMany("Items")
+                        .HasForeignKey("PayrollId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("HRShiftManagement.Domain.Entities.EmployeeSalaryRate", null)
+                        .WithMany()
+                        .HasForeignKey("SalaryRateId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Payroll");
                 });
 
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.RefreshToken", b =>
@@ -694,6 +1058,11 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("ShiftAssignment");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Payroll", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.Shift", b =>

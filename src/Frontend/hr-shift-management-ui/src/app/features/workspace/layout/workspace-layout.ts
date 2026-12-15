@@ -95,8 +95,9 @@ export class WorkspaceLayout {
       path: '/manager/leave-requests'
     },
     {
-      label: 'Lương & hiệu suất',
-      icon: '▥'
+      label: 'Quản lý tiền lương',
+      icon: '▥',
+      path: '/manager/payroll'
     },
     {
       label: 'Báo cáo',
@@ -134,6 +135,12 @@ export class WorkspaceLayout {
       label: 'Thông báo',
       icon: 'bell',
       path: '/employee/notifications'
+    },
+    {
+      label: 'Thành tích & huy hiệu',
+      icon: 'overview',
+      path: '/employee/achievements',
+      relatedPath: '/employee/achievements/leaderboard'
     },
     {
       label: 'Đồng bộ lịch cá nhân',

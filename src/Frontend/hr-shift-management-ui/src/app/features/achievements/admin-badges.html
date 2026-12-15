@@ -1,0 +1,131 @@
+<section class="ach-page">
+  <header class="ach-heading">
+    <div><h1>Quản lý huy hiệu &amp; thành tích</h1><p>Tạo huy hiệu, trao điểm và tra cứu lịch sử ghi nhận.</p></div>
+    @if (session.active()) { <button type="button" class="ach-primary" (click)="open('edit')">Tạo huy hiệu</button> }
+  </header>
+  @if (!session.active()) { <p class="ach-state" role="status">Phiên đã thay đổi. Vui lòng đăng nhập lại.</p> }
+  @else {
+    @if (notice()) { <p class="ach-state" role="status">{{ notice() }}</p> }
+    @if (loading()) { <p class="ach-state" role="status">Đang tải huy hiệu…</p> }
+    @if (error()) { <div class="ach-error" role="alert">{{ error() }} <button type="button" (click)="load()">Tải lại</button></div> }
+    @if (badges(); as list) {
+      @if (!list.items.length) { <p class="ach-state">Chưa có huy hiệu. Tạo huy hiệu đầu tiên để bắt đầu ghi nhận thành tích.</p> }
+      <div class="ach-grid">
+        @for (item of list.items; track item.id) {
+          <article class="ach-card">
+            <div class="ach-cover"><img [src]="image(item.imagePath)" alt="" loading="lazy"></div>
+            <div class="ach-card-body">
+              <div class="ach-heading">
+                <span class="ach-points">+{{ points(item.rewardPoints) }} điểm</span>
+                <span class="ach-tag" [class.ach-muted-tag]="!item.isActive">{{ item.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động' }}</span>
+              </div>
+              <h2>{{ item.name }}</h2><p class="ach-copy">{{ item.description }}</p>
+              <button type="button" class="ach-link" (click)="open('history', item)">{{ item.awardCount }} lượt trao · Xem lịch sử</button>
+              <div class="ach-actions">
+                <button type="button" class="ach-primary" [disabled]="!item.isActive" (click)="open('award', item)">Trao huy hiệu</button>
+                <button type="button" (click)="open('edit', item)">Chỉnh sửa</button>
+                <button type="button" (click)="open('remove', item)" [disabled]="!item.isActive && item.awardCount > 0">{{ item.awardCount ? 'Ngừng hoạt động' : 'Xóa' }}</button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+      @if (list.page > 1 || list.hasMore) {
+        <nav class="ach-actions" aria-label="Trang huy hiệu">
+          <button type="button" [disabled]="list.page === 1" (click)="load(list.page - 1)">Trang trước</button>
+          <span>Trang {{ list.page }}</span><button type="button" [disabled]="!list.hasMore" (click)="load(list.page + 1)">Trang sau</button>
+        </nav>
+      }
+    }
+
+    @switch (panel()) {
+      @case ('edit') {
+        <app-payroll-dialog [title]="badge() ? 'Chỉnh sửa huy hiệu' : 'Tạo huy hiệu'" [busy]="busy()" (dismiss)="close()">
+          <form class="ach-form" [formGroup]="form" (ngSubmit)="save()">
+            <label>Tên huy hiệu<input formControlName="name" maxlength="120" required></label>
+            <label>Mô tả<textarea formControlName="description" maxlength="1000" rows="3" required></textarea></label>
+            <div class="ach-actions">
+              <label>Điểm thưởng<input type="number" formControlName="rewardPoints" min="1" max="2147483647" step="1" required></label>
+              <label class="ach-check"><input type="checkbox" formControlName="isActive"> Đang hoạt động</label>
+            </div>
+            <label>Ảnh huy hiệu<input type="file" accept="image/jpeg,image/png,image/webp" (change)="chooseImage($event)"><small>JPG, PNG hoặc WebP, tối đa 2 MiB.</small></label>
+            @if (preview(); as source) { <img class="ach-preview" [src]="source" alt="Ảnh xem trước của huy hiệu"> }
+            @if (panelError()) { <p class="ach-error" role="alert">{{ panelError() }}</p> }
+            <div class="ach-actions"><button type="button" [disabled]="busy()" (click)="close()">Hủy</button>
+              <button class="ach-primary" [disabled]="busy()">{{ busy() ? 'Đang lưu…' : 'Lưu huy hiệu' }}</button></div>
+          </form>
+        </app-payroll-dialog>
+      }
+      @case ('remove') {
+        <app-payroll-dialog [title]="badge()?.awardCount ? 'Ngừng hoạt động huy hiệu' : 'Xóa huy hiệu'" [busy]="busy()" (dismiss)="close()">
+          <div class="ach-form">
+            <p>{{ badge()?.awardCount ? 'Huy hiệu sẽ ngừng nhận lượt trao mới. Các lượt trao và điểm đã ghi nhận được giữ nguyên.' : 'Bạn muốn xóa huy hiệu này?' }}</p>
+            <p><strong>{{ badge()?.name }}</strong></p>
+            @if (panelError()) { <p class="ach-error" role="alert">{{ panelError() }}</p> }
+            <div class="ach-actions"><button type="button" [disabled]="busy()" (click)="close()">Hủy</button>
+              <button type="button" class="ach-primary" [disabled]="busy()" (click)="remove()">Xác nhận</button></div>
+          </div>
+        </app-payroll-dialog>
+      }
+      @case ('award') {
+        <app-payroll-dialog title="Trao huy hiệu" [busy]="busy()" (dismiss)="close()">
+          <div class="ach-form">
+            <p><strong>{{ badge()?.name }}</strong> · +{{ badge()?.rewardPoints }} điểm</p>
+            <form class="ach-actions" (ngSubmit)="searchEmployees(1, true)">
+              <label>Tìm nhân viên theo họ tên<input type="search" name="search" [(ngModel)]="search" maxlength="120"></label>
+              <button [disabled]="busy()">Tìm kiếm</button>
+            </form>
+            @if (panelLoading()) { <p class="ach-state" role="status">Đang tìm nhân viên…</p> }
+            @if (employees(); as result) {
+              <div class="ach-choose">
+                @for (user of result.items; track user.id) {
+                  <button type="button" [attr.aria-pressed]="employee()?.id === user.id" [disabled]="busy()" (click)="employee.set(user)">{{ user.fullName }}</button>
+                } @empty { <p>Không tìm thấy nhân viên đang hoạt động.</p> }
+              </div>
+              @if (result.page > 1 || result.hasMore) {
+                <nav class="ach-actions" aria-label="Trang nhân viên">
+                  <button type="button" [disabled]="busy() || result.page === 1" (click)="searchEmployees(result.page - 1)">Trang trước</button>
+                  <button type="button" [disabled]="busy() || !result.hasMore" (click)="searchEmployees(result.page + 1)">Trang sau</button>
+                </nav>
+              }
+            }
+            @if (employee(); as selected) {
+              <p class="ach-state">Xác nhận trao <strong>{{ badge()?.name }}</strong> cho <strong>{{ selected.fullName }}</strong> · +{{ badge()?.rewardPoints }} điểm.</p>
+            }
+            @if (panelError()) { <p class="ach-error" role="alert">{{ panelError() }}</p> }
+            <div class="ach-actions">
+              <button type="button" [disabled]="busy()" (click)="close()">Hủy</button>
+              <button type="button" class="ach-primary" [disabled]="!employee() || busy() || panelLoading()" (click)="award()">
+                {{ busy() ? 'Đang trao…' : 'Xác nhận trao huy hiệu' }}
+              </button>
+            </div>
+          </div>
+        </app-payroll-dialog>
+      }
+      @case ('history') {
+        <app-payroll-dialog title="Lịch sử trao huy hiệu" (dismiss)="close()">
+          <div class="ach-form">
+            <p><strong>{{ badge()?.name }}</strong></p>
+            @if (notice()) { <p class="ach-state" role="status">{{ notice() }}</p> }
+            @if (panelLoading()) { <p class="ach-state" role="status">Đang tải lịch sử…</p> }
+            @if (panelError()) { <div class="ach-error" role="alert">{{ panelError() }} <button type="button" (click)="loadHistory()">Tải lại</button></div> }
+            @if (history(); as result) {
+              <ul class="ach-log">
+                @for (award of result.items; track award.id) {
+                  <li><strong>{{ award.fullName }}</strong><span>{{ award.badgeName }} · +{{ points(award.awardedPoints) }} điểm · {{ day(award.awardedAtUtc) }}</span></li>
+                } @empty { <li>Huy hiệu chưa được trao.</li> }
+              </ul>
+              <div class="ach-actions">
+                @if (result.page > 1 || result.hasMore) {
+                  <button type="button" [disabled]="result.page === 1" (click)="loadHistory(result.page - 1)">Trang trước</button>
+                  <button type="button" [disabled]="!result.hasMore" (click)="loadHistory(result.page + 1)">Trang sau</button>
+                }
+                @if (awaitingAward) { <button type="button" (click)="acknowledge()">Tôi đã đối chiếu lịch sử</button> }
+              </div>
+            }
+          </div>
+        </app-payroll-dialog>
+      }
+    }
+  }
+</section>

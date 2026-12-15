@@ -1,0 +1,52 @@
+.ach-page {
+  --ach-ink:#172033; --ach-muted:#52617a; --ach-line:#e0e6ef; --ach-primary:#4338ca;
+  --pay-line:var(--ach-line); --pay-text:var(--ach-ink);
+  display:grid; gap:1rem; min-width:0; color:var(--ach-ink);
+  h1,h2,h3,p {margin:0; overflow-wrap:anywhere}
+  h1 {font-size:clamp(1.5rem,3vw,2.15rem); letter-spacing:-.025em}
+  h2 {font-size:1.15rem} h3 {font-size:1rem}
+  .ach-heading,.ach-actions,.ach-tabs {display:flex; flex-wrap:wrap; align-items:center; gap:.65rem}
+  .ach-heading {justify-content:space-between}
+  p,time,small {color:var(--ach-muted); line-height:1.5}
+  time,small,.ach-tag {font-size:.8rem}
+  .ach-tabs a {text-decoration:none; color:var(--ach-muted); padding:.6rem .8rem; border-radius:.55rem; font-weight:700}
+  .ach-tabs .ach-tab-active,.ach-tag {color:var(--ach-primary); background:#eef0ff}
+  .ach-tag,.ach-rank {display:inline-block; border-radius:.5rem; padding:.24rem .5rem; font-weight:700}
+  .ach-muted-tag {background:#edf2f7;color:#455570}
+  .ach-grid,.ach-metrics {display:grid; gap:1rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))}
+  .ach-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+  .ach-card,.ach-metric {background:white; border:1px solid var(--ach-line); border-radius:.8rem; min-width:0}
+  .ach-card {overflow:hidden}
+  .ach-metric {padding:1rem; display:grid; gap:.45rem}
+  .ach-metric span {font-size:.875rem;color:var(--ach-muted)}
+  .ach-metric strong {font-size:1.22rem;overflow-wrap:anywhere}
+  .ach-latest {display:flex; align-items:center; gap:.55rem}
+  .ach-latest img {width:2.2rem; height:2.2rem; object-fit:contain}
+  .ach-cover {padding:1rem; display:grid; place-items:center; background:#f1f2ff; border-bottom:1px solid var(--ach-line)}
+  .ach-cover img,.ach-preview {max-width:100%; width:6rem; height:6rem; object-fit:contain}
+  .ach-card-body,.ach-form {display:grid; gap:.7rem; min-width:0}
+  .ach-card-body {padding:1rem}
+  .ach-copy {white-space:pre-wrap}
+  .ach-points {color:#4338ca; font-weight:750}
+  button,input,textarea {font:inherit; border:1px solid #bdc9da; border-radius:.5rem; padding:.5rem .75rem; min-height:2.45rem; background:white; color:inherit}
+  button {font-size:.875rem; font-weight:650; cursor:pointer}
+  button:disabled {opacity:.55;cursor:not-allowed}
+  .ach-primary {background:var(--ach-primary); color:white; border-color:var(--ach-primary)}
+  .ach-link {border:0; color:var(--ach-primary); justify-self:start; padding-inline:0}
+  .ach-form label {display:grid; gap:.35rem; font-weight:650; max-width:100%}
+  .ach-form input:not([type=checkbox]),textarea {width:100%; min-width:0}
+  .ach-form .ach-check {display:flex; align-items:center; gap:.5rem}
+  .ach-state,.ach-error {padding:.85rem; border-radius:.55rem; background:#edf2f8; color:#344562}
+  .ach-error {background:#fff0d9;color:#78350f}
+  .ach-table {overflow-x:auto}
+  table {min-width:27rem; width:100%; border-collapse:collapse}
+  th,td {padding:.8rem; text-align:left; border-bottom:1px solid var(--ach-line)}
+  th {background:#f6f8fc;color:#42536b}
+  .ach-mine {background:#eff1ff}
+  .ach-rank {background:#edf1f7}
+  .ach-top {background:#ffedbd;color:#74430b}
+  .ach-choose {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.5rem}
+  .ach-choose button[aria-pressed=true] {background:#eef0ff; border-color:var(--ach-primary)}
+  .ach-log {list-style:none;padding:0;margin:0}
+  .ach-log li {display:grid;gap:.3rem;padding:.65rem 0;border-bottom:1px solid var(--ach-line)}
+}

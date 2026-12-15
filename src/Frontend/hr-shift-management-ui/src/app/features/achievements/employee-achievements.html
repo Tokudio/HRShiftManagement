@@ -1,0 +1,72 @@
+<section class="ach-page">
+  <header class="ach-heading">
+    <div><h1>Thành tích &amp; huy hiệu</h1><p>{{ leaderboard ? 'Điểm thành tích của các nhân viên đang hoạt động.' : 'Xem những đóng góp đã được ghi nhận.' }}</p></div>
+  </header>
+  @if (!session.active()) { <p class="ach-state" role="status">Phiên đã thay đổi. Vui lòng đăng nhập lại.</p> }
+  @else {
+    <nav class="ach-tabs" aria-label="Thành tích">
+      <a routerLink="/employee/achievements" routerLinkActive="ach-tab-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Thành tích của tôi</a>
+      <a routerLink="/employee/achievements/leaderboard" routerLinkActive="ach-tab-active" ariaCurrentWhenActive="page">Bảng xếp hạng</a>
+    </nav>
+    @if (!leaderboard) {
+      @if (summaryError()) { <div class="ach-error" role="alert">{{ summaryError() }} <button type="button" (click)="loadSummary()">Tải lại tổng quan</button></div> }
+      @else if (summary(); as status) {
+        <div class="ach-metrics">
+          <div class="ach-metric"><span>Tổng điểm thành tích</span><strong>{{ points(status.totalPoints) }}</strong></div>
+          <div class="ach-metric"><span>Huy hiệu đã đạt</span><strong>{{ status.badgeCount }}</strong></div>
+          <div class="ach-metric"><span>Xếp hạng hiện tại</span><strong>{{ status.rank === null ? 'Chưa xếp hạng' : '#' + status.rank }}</strong></div>
+          <div class="ach-metric">
+            <span>Huy hiệu mới nhất</span>
+            @if (status.latestBadge; as badge) {
+              <div class="ach-latest"><img [src]="image(badge.imagePath)" alt=""><strong>{{ badge.name }}</strong></div>
+            } @else { <strong>Chưa có</strong> }
+          </div>
+        </div>
+      } @else { <p class="ach-state" role="status">Đang tải tổng quan…</p> }
+      <h2>Bộ sưu tập huy hiệu</h2>
+    }
+    @if (loading()) { <p class="ach-state" role="status">Đang tải…</p> }
+    @if (error()) { <div class="ach-error" role="alert">{{ error() }} <button type="button" (click)="load()">Tải lại</button></div> }
+    @if (collection(); as list) {
+      @if (!list.items.length) { <p class="ach-state">Bạn chưa có huy hiệu nào. Huy hiệu sẽ xuất hiện tại đây khi được trao.</p> }
+      <div class="ach-grid">
+        @for (badge of list.items; track badge.id) {
+          <article class="ach-card">
+            <div class="ach-cover"><img [src]="image(badge.imagePath)" alt="" loading="lazy"></div>
+            <div class="ach-card-body">
+              <span class="ach-points">+{{ points(badge.awardedPoints) }} điểm</span>
+              <h3>{{ badge.name }}</h3><p class="ach-copy">{{ badge.description }}</p>
+              <time [attr.datetime]="badge.awardedAtUtc">Được trao ngày {{ day(badge.awardedAtUtc) }}</time>
+            </div>
+          </article>
+        }
+      </div>
+    }
+    @if (rankings(); as list) {
+      @if (!list.items.length) { <p class="ach-state">Chưa có nhân viên đủ điều kiện xếp hạng.</p> }
+      @else {
+        <div class="ach-card ach-table" role="region" tabindex="0" aria-label="Bảng xếp hạng, cuộn ngang">
+          <table><thead><tr><th scope="col">Hạng</th><th scope="col">Nhân viên</th><th scope="col">Điểm thành tích</th><th scope="col">Huy hiệu</th></tr></thead>
+            <tbody>
+              @for (row of list.items; track $index) {
+                <tr [class.ach-mine]="row.isCurrentUser">
+                  <td><span class="ach-rank" [class.ach-top]="row.rank <= 3">#{{ row.rank }}</span></td>
+                  <td><strong>{{ row.fullName }}</strong> @if (row.isCurrentUser) { <span class="ach-tag">Bạn</span> }</td>
+                  <td class="ach-points">{{ points(row.totalPoints) }}</td><td>{{ row.badgeCount }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+    @if (collection() ?? rankings(); as list) {
+      @if (list.page > 1 || list.hasMore) {
+        <nav class="ach-actions" aria-label="Trang kết quả">
+          <button type="button" [disabled]="list.page === 1" (click)="load(list.page - 1)">Trang trước</button>
+          <span>Trang {{ list.page }}</span><button type="button" [disabled]="!list.hasMore" (click)="load(list.page + 1)">Trang sau</button>
+        </nav>
+      }
+    }
+  }
+</section>
