@@ -297,6 +297,12 @@ export const routes: Routes = [
           import('./features/notifications/notifications').then(m => m.Notifications)
       },
       {
+        path: 'messages',
+        canActivate: [employeeGuard],
+        loadComponent: () =>
+          import('./features/messages/employee-messages').then(m => m.EmployeeMessages)
+      },
+      {
         path: 'attendance',
         loadComponent: () =>
           import('./features/attendance/attendance').then(m => m.Attendance)
@@ -376,6 +382,11 @@ export const routes: Routes = [
         path: 'badges',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/achievements/admin-badges').then(m => m.AdminBadges)
+      },
+      {
+        path: 'messages',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/messages/admin-messages').then(m => m.AdminMessages)
       },
       {
         path: 'users',
