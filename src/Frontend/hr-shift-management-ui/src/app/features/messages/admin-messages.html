@@ -1,0 +1,188 @@
+<section class="admin-msg-page">
+  <header class="page-head">
+    <div>
+      <h1>Tin nhắn hỗ trợ</h1>
+      <p>Xem và phản hồi các yêu cầu hỗ trợ từ nhân viên</p>
+    </div>
+    <button
+      type="button"
+      class="btn-secondary"
+      (click)="refreshAll()"
+      [disabled]="loadingList()">
+      Tải lại
+    </button>
+  </header>
+
+  <div class="inbox-grid">
+    <!-- Danh sach hoi thoai -->
+    <aside class="conv-pane" aria-label="Danh sách cuộc hội thoại">
+      <form class="search-bar" (ngSubmit)="onSearch()">
+        <input
+          type="search"
+          name="searchQuery"
+          placeholder="Tìm theo tên hoặc mã nhân viên..."
+          [(ngModel)]="searchQuery" />
+        <button type="submit" class="btn-secondary">Tìm</button>
+      </form>
+
+      <div class="conv-list">
+        @if (loadingList()) {
+          <div class="state-box">Đang tải danh sách hội thoại...</div>
+        } @else if (listError()) {
+          <div class="state-box state-error" role="alert">
+            <p>{{ listError() }}</p>
+            <button type="button" class="btn-secondary" (click)="loadConversations(listPage())">
+              Thử lại
+            </button>
+          </div>
+        } @else if (conversations().length === 0) {
+          <div class="state-box">
+            <strong>Chưa có cuộc hội thoại nào</strong>
+            <p>Khi nhân viên gửi tin nhắn hỗ trợ, hội thoại sẽ hiển thị tại đây.</p>
+          </div>
+        } @else {
+          @for (conv of conversations(); track conv.conversationId) {
+            <button
+              type="button"
+              class="conv-item"
+              [class.active]="selectedConversation()?.conversationId === conv.conversationId"
+              (click)="selectConversation(conv)">
+              <div class="conv-item-top">
+                <strong class="emp-name">{{ conv.employeeName }}</strong>
+                <time class="conv-time">
+                  {{ formatTime(conv.lastMessageAtUtc || conv.createdAtUtc) }}
+                </time>
+              </div>
+              @if (conv.employeeCode) {
+                <div class="emp-code">Mã NV: {{ conv.employeeCode }}</div>
+              }
+              <p class="conv-preview">
+                @if (conv.lastMessageContent) {
+                  <span>{{ conv.lastMessageSenderRole === 'Admin' ? 'HR/Admin: ' : '' }}</span>
+                  {{ conv.lastMessageContent }}
+                } @else {
+                  Chưa có tin nhắn
+                }
+              </p>
+            </button>
+          }
+        }
+      </div>
+
+      @if (listTotal() > 20) {
+        <div class="list-pager">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="listPage() <= 1"
+            (click)="loadConversations(listPage() - 1)">
+            Trước
+          </button>
+          <span>Trang {{ listPage() }}</span>
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="!listHasNext()"
+            (click)="loadConversations(listPage() + 1)">
+            Sau
+          </button>
+        </div>
+      }
+    </aside>
+
+    <!-- Khung noi dung hoi thoai -->
+    <div class="thread-pane">
+      @if (selectedConversation(); as selected) {
+        <div class="thread-bar">
+          <div>
+            <strong>{{ selected.employeeName }}</strong>
+            @if (selected.employeeCode) {
+              <small>Mã NV: {{ selected.employeeCode }}</small>
+            }
+          </div>
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="loadMessagesForSelected(selected.conversationId)"
+            [disabled]="loadingMessages()">
+            Tải lại tin nhắn
+          </button>
+        </div>
+
+        <div
+          class="thread-history"
+          #adminMessageScroll
+          role="log"
+          aria-live="polite"
+          aria-label="Lịch sử tin nhắn với nhân viên">
+          @if (loadingMessages()) {
+            <div class="state-box">Đang tải nội dung hội thoại...</div>
+          } @else if (messagesError()) {
+            <div class="state-box state-error" role="alert">
+              <p>{{ messagesError() }}</p>
+              <button
+                type="button"
+                class="btn-secondary"
+                (click)="loadMessagesForSelected(selected.conversationId)">
+                Thử lại
+              </button>
+            </div>
+          } @else if (messages().length === 0) {
+            <div class="state-box">Chưa có tin nhắn trong cuộc hội thoại này.</div>
+          } @else {
+            @for (msg of messages(); track msg.id) {
+              <article class="msg-row" [class.mine]="msg.senderRole === 'Admin'">
+                <div class="msg-bubble" [class.mine]="msg.senderRole === 'Admin'">
+                  <div class="msg-meta">
+                    <span class="msg-sender">
+                      {{ msg.senderRole === 'Admin' ? msg.senderName + ' (HR/Admin)' : msg.senderName + ' (Nhân viên)' }}
+                    </span>
+                    <time>{{ formatTime(msg.sentAtUtc) }}</time>
+                  </div>
+                  <div class="msg-content">{{ msg.content }}</div>
+                </div>
+              </article>
+            }
+          }
+        </div>
+
+        @if (feedback(); as fb) {
+          <div
+            class="feedback-banner"
+            [class.success]="fb.type === 'success'"
+            [class.error]="fb.type === 'error'"
+            role="status">
+            {{ fb.text }}
+          </div>
+        }
+
+        <form class="thread-composer" (ngSubmit)="sendReply()">
+          <textarea
+            name="replyDraft"
+            rows="2"
+            maxlength="5000"
+            placeholder="Nhập phản hồi cho nhân viên... (Enter để gửi, Shift + Enter để xuống dòng)"
+            [(ngModel)]="replyDraft"
+            (keydown)="onKeyDown($event)"
+            [disabled]="sending()">
+          </textarea>
+          <div class="composer-actions">
+            <span class="char-count">{{ replyDraft.length }} / 5000</span>
+            <button
+              type="submit"
+              class="btn-primary"
+              [disabled]="sending() || !replyDraft.trim()">
+              {{ sending() ? 'Đang gửi...' : 'Gửi phản hồi' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div class="state-box empty-thread">
+          <strong>Chọn một cuộc hội thoại</strong>
+          <p>Chọn nhân viên ở danh sách bên trái để xem lịch sử tin nhắn và phản hồi.</p>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+

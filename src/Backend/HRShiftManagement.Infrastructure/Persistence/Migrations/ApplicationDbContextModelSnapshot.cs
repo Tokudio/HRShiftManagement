@@ -156,6 +156,48 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("LastMessageAtUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Conversations_EmployeeId");
+
+                    b.HasIndex("LastMessageAtUtc", "Id")
+                        .IsDescending()
+                        .HasDatabaseName("IX_Conversations_LastMessageAtUtc_Id");
+
+                    b.ToTable("Conversations", (string)null);
+                });
+
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeBadge", b =>
                 {
                     b.Property<Guid>("Id")
@@ -421,6 +463,58 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_LeaveRequests_Status", "([Status] COLLATE Latin1_General_100_BIN2 = N'Pending' AND DATALENGTH([Status]) = 14) OR ([Status] COLLATE Latin1_General_100_BIN2 IN (N'Approved', N'Rejected') AND DATALENGTH([Status]) = 16)");
 
                             t.HasCheckConstraint("CK_LeaveRequests_TimeRange", "[EndTimeUtc] > [StartTimeUtc]");
+                        });
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SentAtUtc")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("ConversationId", "SentAtUtc", "Id")
+                        .HasDatabaseName("IX_Messages_ConversationId_SentAtUtc_Id");
+
+                    b.ToTable("Messages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Messages_Content_Length", "LEN([Content]) <= 5000");
+
+                            t.HasCheckConstraint("CK_Messages_Content_NotEmpty", "LEN(LTRIM(RTRIM([Content]))) > 0");
                         });
                 });
 
@@ -915,6 +1009,17 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Conversation", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.EmployeeBadge", b =>
                 {
                     b.HasOne("HRShiftManagement.Domain.Entities.User", null)
@@ -968,6 +1073,25 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Message", b =>
+                {
+                    b.HasOne("HRShiftManagement.Domain.Entities.Conversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("HRShiftManagement.Domain.Entities.User", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("Sender");
                 });
 
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.Notification", b =>
@@ -1058,6 +1182,11 @@ namespace HRShiftManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("ShiftAssignment");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HRShiftManagement.Domain.Entities.Conversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("HRShiftManagement.Domain.Entities.Payroll", b =>

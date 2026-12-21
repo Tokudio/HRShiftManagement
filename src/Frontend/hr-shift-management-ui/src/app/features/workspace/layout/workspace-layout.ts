@@ -137,6 +137,11 @@ export class WorkspaceLayout {
       path: '/employee/notifications'
     },
     {
+      label: 'Tin nhắn hỗ trợ',
+      icon: 'message',
+      path: '/employee/messages'
+    },
+    {
       label: 'Thành tích & huy hiệu',
       icon: 'overview',
       path: '/employee/achievements',

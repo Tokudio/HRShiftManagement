@@ -1,5 +1,5 @@
 BÀN GIAO TEAM — ĐỒNG BỘ SQL SERVER DEVELOPMENT
-Notification · Attendance · Leave Request · Shift Change Request · Payroll · Thành tích
+Notification · Attendance · Leave Request · Shift Change Request · Payroll · Thành tích · Messaging
 
 Đọc file này từ đầu đến cuối. Đây là hướng dẫn, không chạy toàn bộ file trong
 SSMS. Các script triển khai nằm trong database/Scripts. Các đoạn SQL cũ dùng
@@ -10,19 +10,18 @@ Pull code → xác minh đích và audit → tạm dừng tác vụ ghi → back
 xác minh → chạy từng script còn thiếu → kiểm tra schema → khởi động lại ứng
 dụng → kiểm thử các chức năng của baseline.
 
-Đồng bộ nhanh đến #11 trong SSMS
+Đồng bộ nhanh đến #12 trong SSMS
 
-1) Pull nhánh do nhóm công bố. Xác minh đích và lịch sử theo mục 1 và 2.
+1) Pull code mới nhất trên nhánh nhóm công bố. Xác minh đích và lịch sử theo mục 1 và 2.
 2) Dừng Backend và mọi tác vụ ghi. Tạo Full Backup COPY_ONLY, CHECKSUM và
    kiểm tra HEADERONLY, VERIFYONLY theo mục 3.
-3) Chọn đúng database trong SSMS, mở database/Scripts/UpdateTeamDatabase.sql.
+3) Mở SSMS, chọn đúng database HRShiftManagementDb, mở database/Scripts/UpdateTeamDatabase.sql.
    Điền @ExpectedInstance và @ExpectedDatabase, rồi chạy toàn bộ file.
-4) Script hỗ trợ history là prefix liên tục từ #3 đến #11, ProductVersion 9.0.2.
+4) Script hỗ trợ history là prefix liên tục từ #3 đến #12, ProductVersion 9.0.2.
    Script chỉ thêm migration còn thiếu. Nếu lỗi, rollback cả đợt. Nếu sai
    baseline, dừng để audit. Chọn script tổng hợp hoặc từng script, một lần
    cho mỗi migration. Không chạy thêm dotnet ef database update.
-5) Thiết lập thư mục ảnh nếu cần theo mục 10. Khởi động lại Backend và
-   Angular, đăng nhập bằng đúng role để kiểm tra.
+5) Khởi động lại Backend và Frontend (Angular), đăng nhập bằng đúng role để kiểm tra.
 
 1. PULL CODE VÀ XÁC MINH DATABASE ĐÍCH
 
@@ -74,6 +73,7 @@ Lịch sử mong đợi, tất cả ProductVersion 9.0.2
   #9  20261214025313_AddEmployeeSalaryRates
   #10 20261215001219_AddPayrollManagement
   #11 20261215012725_AddEmployeeAchievements
+  #12 20261221022409_AddEmployeeAdminMessaging
 
 - Sau #3, baseline gồm dbo.__EFMigrationsHistory, dbo.Users, dbo.RefreshTokens,
   dbo.Shifts, dbo.ShiftAssignments và dbo.EmployeeProfiles.
@@ -98,7 +98,8 @@ Migration hợp lệ đã có       | Script cần chạy theo thứ tự
 8 — từ #1 đến #8             | Xác minh ba cột review → AddEmployeeSalaryRates.sql → AddPayrollManagement.sql
 9 — từ #1 đến #9             | Xác minh EmployeeSalaryRates → AddPayrollManagement.sql
 10 — từ #1 đến #10           | Xác minh Payroll → AddEmployeeAchievements.sql
-11 — từ #1 đến #11           | Xác minh schema và ứng dụng. Không cần chạy script cập nhật
+11 — từ #1 đến #11           | Xác minh schema → AddEmployeeAdminMessaging.sql (hoặc UpdateTeamDatabase.sql)
+12 — từ #1 đến #12           | Xác minh schema và ứng dụng. Không cần chạy script cập nhật
 
 Sau khi đi đến #10 theo quy trình từng script, tiếp tục mục 10 để đồng bộ #11.
 
@@ -498,3 +499,15 @@ foreach ($file in $sampleImages) {
 3) Tải lại trang /admin/badges bằng tài khoản Admin. Huy hiệu mới ở trạng
    thái hoạt động và chưa có lượt trao. Giữ nguyên nội dung PNG khi bàn
    giao vì ImagePath của mỗi dòng seed khớp SHA-256 của tệp đi kèm.
+
+12. NHẮN TIN HỖ TRỢ EMPLOYEE – HR/ADMIN — MIGRATION #12
+
+1) Pull code mới nhất trên nhánh bàn giao.
+2) Dừng Backend và tạo Full Backup COPY_ONLY, CHECKSUM của HRShiftManagementDb.
+3) Mở SSMS và chọn đúng database HRShiftManagementDb.
+4) Chạy database/Scripts/UpdateTeamDatabase.sql (hỗ trợ tự động nâng từ #3–#11 lên #12)
+   hoặc chạy riêng database/Scripts/AddEmployeeAdminMessaging.sql nếu đã có đủ #1–#11.
+   Điền đúng @ExpectedInstance và @ExpectedDatabase trước khi chạy.
+5) Khởi động lại Backend và Frontend:
+   - Employee mở mục "Tin nhắn hỗ trợ" (/employee/messages) để gửi tin nhắn.
+   - Admin mở mục "Tin nhắn hỗ trợ" (/admin/messages) để xem danh sách và phản hồi.
