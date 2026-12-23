@@ -54,6 +54,14 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<ShiftChangeRequest> ShiftChangeRequests => Set<ShiftChangeRequest>();
 
+    public DbSet<EmployeeSalaryRate> EmployeeSalaryRates => Set<EmployeeSalaryRate>();
+    public DbSet<Payroll> Payrolls => Set<Payroll>();
+    public DbSet<PayrollItem> PayrollItems => Set<PayrollItem>();
+    public DbSet<Badge> Badges => Set<Badge>();
+    public DbSet<EmployeeBadge> EmployeeBadges => Set<EmployeeBadge>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+
 
     // ============================================
     // US 6.4 - Bang tin noi bo

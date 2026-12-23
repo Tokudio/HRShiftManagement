@@ -1,0 +1,51 @@
+<section class="pay-page">
+  <header class="pay-heading">
+    <div><h1>Lịch sử bảng lương</h1><p>Tra cứu các kỳ lương đã xác nhận.</p></div>
+    <button type="button" class="pay-button" [disabled]="loading()" (click)="load()">Làm mới</button>
+  </header>
+  <form class="pay-card pay-filters" (ngSubmit)="filter()">
+    <label class="pay-field">Tháng
+      <select name="month" [(ngModel)]="month">
+        <option [ngValue]="null">Tất cả</option>
+        @for (item of months; track item) { <option [ngValue]="item">{{ item }}</option> }
+      </select>
+    </label>
+    <label class="pay-field">Năm
+      <input name="year" type="number" min="2000" max="2100" [(ngModel)]="year" placeholder="Tất cả">
+    </label>
+    <button class="pay-button pay-primary">Áp dụng bộ lọc</button>
+  </form>
+  @if (loading()) { <p class="pay-state" role="status">Đang tải bảng lương đã lưu…</p> }
+  @else if (error()) { <p class="pay-alert" role="alert">{{ error() }}</p> }
+  @else if (result(); as page) {
+    <section class="pay-card pay-evidence">
+      @if (!page.items.length) { <p class="pay-state">Không có bảng lương đã xác nhận phù hợp.</p> }
+      @else {
+        <div class="pay-table" tabindex="0" role="region" aria-label="Lịch sử bảng lương, cuộn ngang">
+          <table>
+            <thead><tr><th scope="col">Kỳ lương</th><th scope="col" class="pay-number">Nhân viên</th>
+              <th scope="col" class="pay-number">Giờ làm</th><th scope="col" class="pay-number">Tổng tiền</th>
+              <th scope="col">Thời điểm xác nhận</th><th scope="col">Mã người xác nhận</th>
+              <th scope="col">Trạng thái</th><th scope="col">Chi tiết</th></tr></thead>
+            <tbody>
+              @for (row of page.items; track row.payrollId) {
+                <tr><td><strong>{{ period(row) }}</strong></td><td class="pay-number">{{ row.totalEmployees }}</td>
+                  <td class="pay-number">{{ duration(row.totalWorkingMinutes) }}</td><td class="pay-number">{{ money(row.totalAmount) }}</td>
+                  <td>{{ time(row.confirmedAtUtc) }}</td><td><p class="pay-muted">{{ row.confirmedByUserId }}</p></td>
+                  <td><span class="pay-tag">Đã xác nhận</span></td>
+                  <td><a class="pay-button" [routerLink]="[row.payrollId]">Xem chi tiết</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <div class="pay-pagination"><span class="pay-muted">Trang {{ page.page }}</span>
+        <div class="pay-actions">
+          <button type="button" class="pay-button" [disabled]="page.page <= 1" (click)="load(page.page - 1)">Trang trước</button>
+          <button type="button" class="pay-button" [disabled]="!page.hasMore" (click)="load(page.page + 1)">Trang sau</button>
+        </div>
+      </div>
+    </section>
+  }
+</section>

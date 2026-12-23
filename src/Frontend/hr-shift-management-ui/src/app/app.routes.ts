@@ -117,6 +117,12 @@ export const routes: Routes = [
 
     children: [
 
+      {
+        path: 'payroll',
+        canActivate: [managerGuard],
+        loadChildren: () => import('./features/payroll/payroll.routes').then(m => m.payrollRoutes)
+      },
+
       // ========================================
       // TRANG MAC DINH MANAGER
       // ========================================
@@ -298,6 +304,12 @@ export const routes: Routes = [
           import('./features/notifications/notifications').then(m => m.Notifications)
       },
       {
+        path: 'messages',
+        canActivate: [employeeGuard],
+        loadComponent: () =>
+          import('./features/messages/employee-messages').then(m => m.EmployeeMessages)
+      },
+      {
         path: 'attendance',
         loadComponent: () =>
           import('./features/attendance/attendance').then(m => m.Attendance)
@@ -306,6 +318,17 @@ export const routes: Routes = [
         path: 'leave-requests',
         loadComponent: () =>
           import('./features/leave-requests/leave-requests').then(m => m.LeaveRequests)
+      },
+      {
+        path: 'achievements',
+        canActivate: [employeeGuard],
+        loadComponent: () => import('./features/achievements/employee-achievements').then(m => m.EmployeeAchievements)
+      },
+      {
+        path: 'achievements/leaderboard',
+        canActivate: [employeeGuard],
+        data: { leaderboard: true },
+        loadComponent: () => import('./features/achievements/employee-achievements').then(m => m.EmployeeAchievements)
       },
       {
         path: 'shift-change-requests',
@@ -369,6 +392,16 @@ export const routes: Routes = [
       // QUAN LY TAI KHOAN NGUOI DUNG
       // ========================================
 
+      {
+        path: 'badges',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/achievements/admin-badges').then(m => m.AdminBadges)
+      },
+      {
+        path: 'messages',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/messages/admin-messages').then(m => m.AdminMessages)
+      },
       {
         path: 'users',
         loadComponent: () =>

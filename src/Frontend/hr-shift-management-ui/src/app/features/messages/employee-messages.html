@@ -1,0 +1,98 @@
+<section class="msg-page">
+  <header class="msg-header">
+    <div>
+      <h1>Tin nhắn hỗ trợ</h1>
+      <p>Trao đổi trực tiếp với bộ phận HR / Quản trị viên WORKMATE</p>
+    </div>
+    <button
+      type="button"
+      class="btn-secondary"
+      (click)="refreshNow()"
+      [disabled]="loading()">
+      Tải lại
+    </button>
+  </header>
+
+  <div class="chat-card">
+    <div class="chat-card-bar">
+      <div class="support-identity">
+        <span class="support-avatar" aria-hidden="true">HR</span>
+        <div>
+          <strong>Bộ phận Hỗ trợ HR / Admin</strong>
+          <small>Hội thoại hỗ trợ riêng tư của bạn</small>
+        </div>
+      </div>
+    </div>
+
+    <div
+      class="chat-history"
+      #messageScrollContainer
+      role="log"
+      aria-live="polite"
+      aria-label="Lịch sử tin nhắn hỗ trợ">
+      @if (loading()) {
+        <div class="state-box">Đang tải lịch sử tin nhắn...</div>
+      } @else if (loadError()) {
+        <div class="state-box state-error" role="alert">
+          <p>{{ loadError() }}</p>
+          <button type="button" class="btn-secondary" (click)="loadInitialMessages()">
+            Thử lại
+          </button>
+        </div>
+      } @else if (messages().length === 0) {
+        <div class="state-box">
+          <strong>Chưa có cuộc hội thoại nào</strong>
+          <p>Gửi tin nhắn đầu tiên bên dưới để liên hệ với bộ phận HR/Admin.</p>
+        </div>
+      } @else {
+        @for (msg of messages(); track msg.id) {
+          <article class="msg-row" [class.mine]="msg.isMine">
+            <div class="msg-bubble" [class.mine]="msg.isMine">
+              <div class="msg-meta">
+                <span class="msg-sender">
+                  {{ msg.isMine ? 'Bạn' : msg.senderName + ' (HR/Admin)' }}
+                </span>
+                <time class="msg-time">{{ formatTime(msg.sentAtUtc) }}</time>
+              </div>
+              <div class="msg-content">{{ msg.content }}</div>
+            </div>
+          </article>
+        }
+      }
+    </div>
+
+    @if (feedback(); as fb) {
+      <div
+        class="feedback-banner"
+        [class.success]="fb.type === 'success'"
+        [class.error]="fb.type === 'error'"
+        role="status">
+        {{ fb.text }}
+      </div>
+    }
+
+    <form class="chat-composer" (ngSubmit)="sendMessage()">
+      <label class="sr-only" for="employee-message-input">Nội dung tin nhắn</label>
+      <textarea
+        id="employee-message-input"
+        name="draftContent"
+        rows="2"
+        maxlength="5000"
+        placeholder="Nhập tin nhắn gửi đến HR/Admin... (Enter để gửi, Shift + Enter để xuống dòng)"
+        [(ngModel)]="draftContent"
+        (keydown)="onKeyDown($event)"
+        [disabled]="sending()">
+      </textarea>
+      <div class="composer-actions">
+        <span class="char-count">{{ draftContent.length }} / 5000</span>
+        <button
+          type="submit"
+          class="btn-primary"
+          [disabled]="sending() || !draftContent.trim()">
+          {{ sending() ? 'Đang gửi...' : 'Gửi tin nhắn' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
+

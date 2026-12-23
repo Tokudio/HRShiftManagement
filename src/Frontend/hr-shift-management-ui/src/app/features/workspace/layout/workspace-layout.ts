@@ -100,8 +100,9 @@ export class WorkspaceLayout {
       path: '/manager/internal-posts'
     },
     {
-      label: 'Lương & hiệu suất',
-      icon: '▥'
+      label: 'Quản lý tiền lương',
+      icon: '▥',
+      path: '/manager/payroll'
     },
     {
       label: 'Báo cáo',
@@ -144,6 +145,17 @@ export class WorkspaceLayout {
       label: 'Bảng tin nội bộ',
       icon: 'bell',
       path: '/employee/internal-posts'
+      },
+      {
+        label: 'Tin nhắn hỗ trợ',
+        icon: 'message',
+        path: '/employee/messages'
+      },
+      {
+        label: 'Thành tích & huy hiệu',
+        icon: 'overview',
+        path: '/employee/achievements',
+        relatedPath: '/employee/achievements/leaderboard'
     },
     {
       label: 'Đồng bộ lịch cá nhân',

@@ -1,0 +1,123 @@
+<section class="pay-page">
+  <header class="pay-heading">
+    <div><h1>Thiết lập mức lương</h1><p>Quản lý mức lương theo giờ và kỳ hiệu lực của nhân viên.</p></div>
+    <button type="button" class="pay-button pay-primary" [disabled]="!page()?.items?.length" (click)="openForm()">Thiết lập mức lương</button>
+  </header>
+
+  <form class="pay-card pay-filters" (ngSubmit)="applySearch()">
+    <label class="pay-field">Tìm nhân viên
+      <input name="search" [(ngModel)]="search" type="search" placeholder="Mã, họ tên hoặc phòng ban">
+    </label>
+    <button class="pay-button pay-primary">Tìm kiếm</button>
+  </form>
+  @if (message()) { <p class="pay-state" role="status">{{ message() }}</p> }
+  @if (loading()) { <p class="pay-state" role="status">Đang tải mức lương…</p> }
+  @else if (error()) {
+    <div class="pay-alert" role="alert">{{ error() }} <button type="button" class="pay-button" (click)="load()">Tải lại</button></div>
+  } @else if (page(); as listing) {
+    <section class="pay-card pay-evidence">
+      <div class="pay-heading"><h2>Đơn giá đang áp dụng</h2><span class="pay-muted">{{ listing.totalCount }} nhân viên</span></div>
+      @if (!listing.items.length) { <p class="pay-state">Không tìm thấy nhân viên phù hợp.</p> }
+      @else {
+        <div class="pay-table" tabindex="0" role="region" aria-label="Danh sách mức lương, cuộn ngang">
+          <table>
+            <thead><tr><th scope="col">Mã NV</th><th scope="col">Họ và tên</th><th scope="col">Phòng ban</th>
+              <th scope="col" class="pay-number">Mức lương/giờ</th><th scope="col">Hiệu lực</th>
+              <th scope="col">Tài khoản</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody>
+              @for (employee of listing.items; track employee.userId) {
+                <tr><td>{{ employee.employeeCode ?? '—' }}</td><td><strong>{{ employee.fullName }}</strong></td><td>{{ employee.department ?? '—' }}</td>
+                  <td class="pay-number">{{ employee.hourlyRate !== null && employee.hasRate ? money(employee.hourlyRate) : 'Chưa thiết lập' }}</td>
+                  <td>{{ employee.effectiveMonth && employee.effectiveYear ? employee.effectiveMonth + '/' + employee.effectiveYear : '—' }}</td>
+                  <td><span class="pay-tag">{{ employee.accountStatus === 3 ? 'Đã khóa' : employee.accountStatus === 1 ? 'Hoạt động' : 'Không hoạt động' }}</span></td>
+                  <td><div class="pay-actions">
+                    <button type="button" class="pay-button" [attr.aria-label]="'Lịch sử mức lương của ' + employee.fullName" (click)="openHistory(employee.userId)">Lịch sử</button>
+                    <button type="button" class="pay-button" [attr.aria-label]="'Thiết lập mức lương cho ' + employee.fullName" (click)="openForm(employee)">Thiết lập</button>
+                  </div></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <div class="pay-pagination">
+        <span class="pay-muted">Trang {{ listing.page }}</span>
+        <div class="pay-actions"><button type="button" class="pay-button" [disabled]="listing.page <= 1" (click)="load(listing.page - 1)">Trang trước</button>
+          <button type="button" class="pay-button" [disabled]="!listing.hasNextPage" (click)="load(listing.page + 1)">Trang sau</button></div>
+      </div>
+    </section>
+  }
+
+  @if (dialog() === 'form') {
+    <app-payroll-dialog [title]="editing() ? 'Chỉnh sửa mức lương' : 'Thiết lập mức lương'" [busy]="busy()" (dismiss)="dismiss()">
+      <form class="pay-form" [formGroup]="rateForm" (ngSubmit)="save()">
+        @if (!editing()) {
+          <label class="pay-field">Nhân viên
+            <select formControlName="userId">
+              <option value="">Chọn nhân viên</option>
+              @for (employee of page()?.items ?? []; track employee.userId) {
+                <option [value]="employee.userId">{{ employee.fullName }} · {{ employee.employeeCode ?? 'Chưa có mã' }}</option>
+              }
+            </select>
+          </label>
+          @if (rateForm.controls.userId.touched && rateForm.controls.userId.invalid) { <p class="pay-alert">Hãy chọn nhân viên.</p> }
+        } @else if (editing(); as rate) {
+          <p class="pay-state">Kỳ hiệu lực {{ rate.effectiveMonth }}/{{ rate.effectiveYear }} · {{ history()?.fullName }}</p>
+        }
+        <label class="pay-field">Mức lương/giờ (VND)
+          <input formControlName="hourlyRate" inputmode="decimal" autocomplete="off" maxlength="18">
+        </label>
+        @if (rateForm.controls.hourlyRate.touched && rateForm.controls.hourlyRate.invalid) {
+          <p class="pay-alert">Nhập từ 0,01 đến 100.000.000 VND, tối đa hai chữ số thập phân.</p>
+        }
+        @if (!editing()) {
+          <div class="pay-filters">
+            <label class="pay-field">Tháng hiệu lực <select formControlName="effectiveMonth">
+              @for (month of months; track month) { <option [ngValue]="month">{{ month }}</option> }
+            </select></label>
+            <label class="pay-field">Năm hiệu lực <input type="number" min="2000" max="2100" formControlName="effectiveYear"></label>
+          </div>
+          @if ((rateForm.controls.effectiveYear.touched && rateForm.controls.effectiveYear.invalid) ||
+              (rateForm.controls.effectiveMonth.touched && rateForm.controls.effectiveMonth.invalid)) {
+            <p class="pay-alert">Chọn tháng hợp lệ và năm từ 2000 đến 2100.</p>
+          }
+        }
+        @if (panelError()) { <p class="pay-alert" role="alert">{{ panelError() }}</p> }
+        <div class="pay-actions">
+          <button type="button" class="pay-button" [disabled]="busy()" (click)="dismiss()">Hủy</button>
+          <button class="pay-button pay-primary" [disabled]="busy()">{{ busy() ? 'Đang lưu…' : 'Lưu mức lương' }}</button>
+        </div>
+      </form>
+    </app-payroll-dialog>
+  }
+  @if (dialog() === 'history') {
+    <app-payroll-dialog title="Lịch sử mức lương" (dismiss)="dismiss()">
+      <div class="pay-evidence">
+        @if (historyLoading()) { <p class="pay-state" role="status">Đang tải lịch sử mức lương…</p> }
+        @if (panelError()) { <div class="pay-alert" role="alert">{{ panelError() }} <button type="button" class="pay-button" (click)="loadHistory()">Tải lại</button></div> }
+        @if (history(); as history) {
+          <h3>{{ history.fullName }} · {{ history.employeeCode ?? 'Chưa có mã' }}</h3>
+          @if (reviewedUnknown()) {
+            <p class="pay-alert">Lịch sử hiện tại có thể chưa phản ánh yêu cầu đang xử lý. Hãy đối chiếu tháng hiệu lực và đơn giá trước khi gửi lại.</p>
+            <button type="button" class="pay-button" (click)="acknowledgeHistory()">Tôi đã đối chiếu lịch sử</button>
+          }
+          @if (!history.rates.length) { <p class="pay-state">Nhân viên chưa có mức lương.</p> }
+          @else {
+            <div class="pay-table" tabindex="0" role="region" aria-label="Lịch sử đơn giá, cuộn ngang">
+              <table><thead><tr><th scope="col">Kỳ hiệu lực</th><th scope="col" class="pay-number">Mức lương/giờ</th>
+                <th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <tbody>@for (rate of history.rates; track rate.id) {
+                  <tr><td>{{ rate.effectiveMonth }}/{{ rate.effectiveYear }}</td><td class="pay-number">{{ money(rate.hourlyRate) }}</td>
+                    <td><span class="pay-tag">{{ rateState(rate, history) }}</span>
+                      @if (rate.isUsedInConfirmedPayroll) { <p class="pay-muted">Đã dùng trong bảng lương</p> }
+                    </td>
+                    <td><button type="button" class="pay-button" [disabled]="rate.isUsedInConfirmedPayroll || pending(rate.userId)" (click)="edit(rate)">Chỉnh sửa</button></td></tr>
+                }</tbody>
+              </table>
+            </div>
+          }
+        }
+      </div>
+    </app-payroll-dialog>
+  }
+</section>

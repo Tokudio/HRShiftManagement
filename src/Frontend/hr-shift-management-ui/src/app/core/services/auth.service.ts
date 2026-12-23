@@ -49,11 +49,13 @@ export class AuthService {
                     localStorage.setItem('access_token', response.accessToken);
                     localStorage.setItem('refresh_token', response.refreshToken);
                     localStorage.setItem('user', JSON.stringify(response.user));
+                    window.dispatchEvent(new Event('workmate:session-change'));
                 }),
             );
     }
 
     logout(): Observable<void> {
+        window.dispatchEvent(new Event('workmate:session-change'));
         const refreshToken = localStorage.getItem('refresh_token');
 
         if (!refreshToken) {

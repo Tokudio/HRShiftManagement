@@ -1,5 +1,5 @@
 BÀN GIAO TEAM — ĐỒNG BỘ SQL SERVER DEVELOPMENT
-Notification · Attendance · Leave Request · Shift Change Request
+Notification · Attendance · Leave Request · Shift Change Request · Payroll · Thành tích · Messaging
 
 Đọc file này từ đầu đến cuối. Đây là hướng dẫn, không chạy toàn bộ file trong
 SSMS. Các script triển khai nằm trong database/Scripts. Các đoạn SQL cũ dùng
@@ -8,14 +8,27 @@ SSMS. Các script triển khai nằm trong database/Scripts. Các đoạn SQL c�
 Luồng thực hiện
 Pull code → xác minh đích và audit → tạm dừng tác vụ ghi → backup Full và
 xác minh → chạy từng script còn thiếu → kiểm tra schema → khởi động lại ứng
-dụng → kiểm thử bốn chức năng.
+dụng → kiểm thử các chức năng của baseline.
+
+Đồng bộ nhanh đến #12 trong SSMS
+
+1) Pull code mới nhất trên nhánh nhóm công bố. Xác minh đích và lịch sử theo mục 1 và 2.
+2) Dừng Backend và mọi tác vụ ghi. Tạo Full Backup COPY_ONLY, CHECKSUM và
+   kiểm tra HEADERONLY, VERIFYONLY theo mục 3.
+3) Mở SSMS, chọn đúng database HRShiftManagementDb, mở database/Scripts/UpdateTeamDatabase.sql.
+   Điền @ExpectedInstance và @ExpectedDatabase, rồi chạy toàn bộ file.
+4) Script hỗ trợ history là prefix liên tục từ #3 đến #12, ProductVersion 9.0.2.
+   Script chỉ thêm migration còn thiếu. Nếu lỗi, rollback cả đợt. Nếu sai
+   baseline, dừng để audit. Chọn script tổng hợp hoặc từng script, một lần
+   cho mỗi migration. Không chạy thêm dotnet ef database update.
+5) Khởi động lại Backend và Frontend (Angular), đăng nhập bằng đúng role để kiểm tra.
 
 1. PULL CODE VÀ XÁC MINH DATABASE ĐÍCH
 
 - Cập nhật nhánh mà nhóm công bố cho đợt bàn giao. Từ một working tree sạch,
   dùng git pull --ff-only trên nhánh đó. Nếu pull báo nhánh phân kỳ hoặc còn
   thay đổi cục bộ, xử lý với nhóm trước khi cập nhật database.
-- Kiểm tra nhánh đã có đủ năm file trong database/Scripts, bảy migration EF
+- Kiểm tra nhánh đã có các script được liệt kê ở mục 8, mười một migration EF
   Core kèm Designer và ApplicationDbContextModelSnapshot.cs. Nếu thiếu file,
   xác nhận lại nhánh hoặc commit bàn giao trước khi thao tác SQL Server.
 - Mở SSMS, kết nối instance Development của bạn và chọn đúng database trong
@@ -56,23 +69,39 @@ Lịch sử mong đợi, tất cả ProductVersion 9.0.2
   #5  20261201133748_AddAttendance
   #6  20261202021603_AddLeaveRequests
   #7  20261202090215_AddShiftChangeRequests
+  #8  20261206032034_AddLeaveRequestReview
+  #9  20261214025313_AddEmployeeSalaryRates
+  #10 20261215001219_AddPayrollManagement
+  #11 20261215012725_AddEmployeeAchievements
+  #12 20261221022409_AddEmployeeAdminMessaging
 
 - Sau #3, baseline gồm dbo.__EFMigrationsHistory, dbo.Users, dbo.RefreshTokens,
   dbo.Shifts, dbo.ShiftAssignments và dbo.EmployeeProfiles.
 - #4 thêm dbo.Notifications. #5 thêm dbo.Attendances. #6 thêm
   dbo.LeaveRequests. #7 thêm dbo.ShiftChangeRequests.
+- #8 thêm ba cột nullable vào LeaveRequests. #9 thêm EmployeeSalaryRates.
+  #10 thêm Payrolls và PayrollItems. PayrollItems.EvidenceJson giữ bằng chứng.
+- #11 thêm Badges và EmployeeBadges. EmployeeBadges giữ tên, mô tả, ảnh
+  và điểm snapshot của từng lượt trao.
 - Dùng truy vấn ở mục 5 để đối chiếu các bảng đã tồn tại và metadata của
   module. Bảng của migration chưa ghi nhận phải chưa tồn tại. Dừng nếu
   thấy đối tượng trùng tên, định nghĩa khác hoặc constraint bị vô hiệu hóa.
 
 Migration hợp lệ đã có       | Script cần chạy theo thứ tự
 3 — từ #1 đến #3             | AddNotifications.sql → AddAttendance.sql
-                             | → AddLeaveRequests.sql → AddShiftChangeRequests.sql
+                             | → AddLeaveRequests.sql → AddShiftChangeRequests.sql → mục 9
 4 — từ #1 đến #4             | AddAttendance.sql → AddLeaveRequests.sql
-                             | → AddShiftChangeRequests.sql
-5 — từ #1 đến #5             | AddLeaveRequests.sql → AddShiftChangeRequests.sql
-6 — từ #1 đến #6             | AddShiftChangeRequests.sql
-7 — từ #1 đến #7             | Chỉ xác minh schema và thử ứng dụng
+                             | → AddShiftChangeRequests.sql → mục 9
+5 — từ #1 đến #5             | AddLeaveRequests.sql → AddShiftChangeRequests.sql → mục 9
+6 — từ #1 đến #6             | AddShiftChangeRequests.sql → mục 9
+7 — từ #1 đến #7             | Audit ba cột review → AddLeaveRequestReview.sql → AddEmployeeSalaryRates.sql → AddPayrollManagement.sql
+8 — từ #1 đến #8             | Xác minh ba cột review → AddEmployeeSalaryRates.sql → AddPayrollManagement.sql
+9 — từ #1 đến #9             | Xác minh EmployeeSalaryRates → AddPayrollManagement.sql
+10 — từ #1 đến #10           | Xác minh Payroll → AddEmployeeAchievements.sql
+11 — từ #1 đến #11           | Xác minh schema → AddEmployeeAdminMessaging.sql (hoặc UpdateTeamDatabase.sql)
+12 — từ #1 đến #12           | Xác minh schema và ứng dụng. Không cần chạy script cập nhật
+
+Sau khi đi đến #10 theo quy trình từng script, tiếp tục mục 10 để đồng bộ #11.
 
 Nếu có dưới ba migration, thiếu bảng hoặc lịch sử lệch
 
@@ -93,7 +122,8 @@ Nếu có dưới ba migration, thiếu bảng hoặc lịch sử lệch
   Script có thể đổi tên đúng hai constraint và bổ sung đúng hai history ID
   còn thiếu. Nếu #3 đã có nhưng constraint sai tên, script sẽ dừng. Với
   baseline đã đồng bộ và với database có từ #4 trở đi, bỏ qua bước này.
-- Dừng nếu history thiếu giữa chuỗi, có ID ngoài danh sách, ProductVersion
+- Ngoại lệ #8 có kiểm soát ở mục 9 khi ba cột được thêm thủ công. Dừng nếu
+  history thiếu giữa chuỗi, có ID ngoài danh sách, ProductVersion
   khác, có bảng nhưng thiếu history, có history nhưng thiếu bảng, thiếu quyền
   đọc metadata hoặc thấy schema lệch. Gửi nhóm kết quả SELECT, tên/mã lỗi và
   commit đang dùng. Giữ nguyên history, bảng và dữ liệu để nhóm đối chiếu.
@@ -105,7 +135,7 @@ Nếu có dưới ba migration, thiếu bảng hoặc lịch sử lệch
 
 3. TẠO VÀ XÁC MINH FULL BACKUP
 
-Với kịch bản chỉ xác minh đủ bảy migration, không có bước triển khai phải
+Với kịch bản chỉ xác minh đủ mười một migration, không có bước triển khai phải
 backup trong runbook này. Nếu cần ghi schema hoặc history, tạm dừng Backend
 và mọi tác vụ có thể ghi vào database trong cửa sổ bảo trì. Giữ trạng thái
 này cho đến hết mục 5. Chạy lại audit nếu database đã thay đổi sau lần đọc.
@@ -374,9 +404,110 @@ Network để kiểm tra mã HTTP. Dữ liệu rỗng có thể là kết quả 
 - database/Scripts/AddAttendance.sql
 - database/Scripts/AddLeaveRequests.sql
 - database/Scripts/AddShiftChangeRequests.sql
-- Bảy migration .cs, bảy file .Designer.cs và ApplicationDbContextModelSnapshot.cs
+- database/Scripts/AddLeaveRequestReview.sql
+- database/Scripts/AddEmployeeSalaryRates.sql
+- database/Scripts/AddPayrollManagement.sql
+- database/Scripts/AddEmployeeAchievements.sql
+- database/Scripts/UpdateTeamDatabase.sql
+- Mười một migration .cs, mười một file .Designer.cs và ApplicationDbContextModelSnapshot.cs
   trong src/Backend/HRShiftManagement.Infrastructure/Persistence/Migrations.
 - appsettings.json, appsettings.Development.json và Properties/launchSettings.json
   trong src/Backend/HRShiftManagement.API, cùng source Backend và Angular
   tương ứng của bốn chức năng.
 - Giữ file backup, User Secrets, credentials và cấu hình riêng trên máy.
+
+9. PAYROLL — ĐỒNG BỘ TỪ MIGRATION #7 ĐẾN #10
+
+1) Đối chiếu instance, database, schema và dbo.__EFMigrationsHistory theo
+   các mục trên. Ở #7, kiểm tra RejectionReason nvarchar(1000) NULL,
+   ReviewedAtUtc datetime2(7) NULL và ReviewedByUserId uniqueidentifier NULL.
+   Ba cột khớp đã thêm thủ công sẽ được giữ nguyên, script chỉ ghi nhận #8.
+   Cột còn thiếu được thêm đúng định nghĩa. Nếu phát hiện kiểu, nullability,
+   default, FK, index hoặc constraint khác thiết kế, dừng để đối chiếu.
+2) Trong cửa sổ bảo trì đã duyệt, dùng Full Backup COPY_ONLY và CHECKSUM,
+   xác minh RESTORE HEADERONLY và RESTORE VERIFYONLY WITH CHECKSUM.
+3) Điền hai giá trị đích trong AddLeaveRequestReview.sql và chạy toàn bộ file
+   nếu #8 còn thiếu. Xác minh ba cột và history, giữ dữ liệu review hiện có.
+   Sau khi #8 đã đồng bộ, áp dụng
+   AddEmployeeSalaryRates.sql nếu migration 20261214025313_AddEmployeeSalaryRates
+   còn thiếu và schema đúng baseline xuất phát. Sau đó xác minh bảng và history.
+4) Điền @ExpectedInstance và @ExpectedDatabase trong AddPayrollManagement.sql.
+   Chỉ chạy toàn bộ file trên đích đã xác minh và được phê duyệt. Script yêu cầu
+   đủ chín migration nền, kiểm tra Payrolls, PayrollItems, khóa, indexes và
+   constraints trước khi commit 20261215001219_AddPayrollManagement.
+5) Nếu history và schema đích đã khớp, giữ nguyên và xác minh kết quả.
+   Không chạy script cũ sau khi database đã có migration mới hơn mà script
+   đó không hỗ trợ. AddPayrollManagement.sql có nhánh xác minh ở đúng #10.
+   Mỗi migration chỉ chọn một đường triển khai. Thành viên dùng SQL script
+   không chạy thêm EF database update cho cùng migration.
+6) Sau triển khai được duyệt, khởi động lại Backend. Manager kiểm tra GET
+   /api/payroll/preview, GET /api/payroll và GET chi tiết kỳ đã xác nhận.
+   POST /api/payroll/confirm lưu bảng lương chính thức. Chỉ dùng thao tác này
+   cho kỳ đã kết thúc với dữ liệu thực sự được phép chốt.
+
+Bàn giao migration AddPayrollManagement cùng Designer, ModelSnapshot,
+AddPayrollManagement.sql và tài liệu docs/phase-6.3-payroll-confirmation.md.
+
+10. THÀNH TÍCH VÀ HUY HIỆU — MIGRATION #11
+
+- Nếu triển khai từng bước, xác minh đủ #1–#10 và Payroll schema trước khi
+  chạy AddEmployeeAchievements.sql. Điền đúng hai biến đích và chạy toàn bộ
+  file sau backup. Nếu đã dùng UpdateTeamDatabase.sql và xác minh đủ #11,
+  tiếp tục kiểm tra ứng dụng.
+- Schema phải có Badges, EmployeeBadges, unique index theo UserId và
+  BadgeId, CHECK điểm dương và ba FK NO ACTION. Ảnh lưu ngoài database.
+- Backend mặc định dùng thư mục HRShiftManagement/BadgeImages thuộc Local
+  Application Data của tài khoản chạy Backend. Có thể đặt đường dẫn tuyệt
+  đối qua biến BadgeImages__Path hoặc User Secrets khóa BadgeImages:Path.
+  Tài khoản Backend cần quyền đọc và ghi thư mục. Không cần tạo thư mục
+  thủ công trên máy nếu Backend có quyền tạo khi upload lần đầu.
+- Khi chuyển database sang máy khác, sao chép cả thư mục ảnh sang vị trí
+  đã thiết lập trên máy đó. Giữ nguyên tên file. Database lưu mã ảnh và
+  snapshot tham chiếu các file bất biến. Backup thư mục ảnh cùng đợt
+  backup database để các lượt trao trong lịch sử giữ được ảnh hiển thị.
+- Admin dùng /admin/badges để quản lý. Employee dùng /employee/achievements
+  và tab Bảng xếp hạng. Database mới có thể hiện 0 điểm và bộ sưu tập rỗng.
+  Kiểm tra GET trước, chỉ trao huy hiệu thật theo nghiệp vụ được phép.
+
+11. SEED TÙY CHỌN NĂM HUY HIỆU MẪU
+
+1) Pull code, xác minh migration #11 đã có. Chạy khối PowerShell sau từ
+   thư mục gốc repo trên máy Backend để đặt ảnh vào kho BadgeImages.
+   Nếu cấu hình BadgeImages:Path bằng User Secrets hoặc BadgeImages__Path
+   khi khởi động Backend, đặt $badgeImageDirectory bằng đúng đường dẫn đó.
+
+$badgeImageDirectory = $env:BadgeImages__Path
+if ([string]::IsNullOrWhiteSpace($badgeImageDirectory)) {
+    $badgeImageDirectory = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'HRShiftManagement\BadgeImages'
+}
+[IO.Directory]::CreateDirectory($badgeImageDirectory) | Out-Null
+$sampleImages = @(Get-ChildItem -LiteralPath 'database/SeedData/SampleBadges' -File -Filter '*.png')
+if ($sampleImages.Count -ne 5) { throw 'Thiếu bộ 5 ảnh mẫu.' }
+foreach ($file in $sampleImages) {
+    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $target = Join-Path $badgeImageDirectory ($hash + '.png')
+    if (-not (Test-Path -LiteralPath $target)) { [IO.File]::Copy($file.FullName, $target, $false) }
+    if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) {
+        throw "Tệp trong kho ảnh không khớp: $target"
+    }
+}
+
+2) Trong SSMS, chọn đúng database Development, mở
+   database/Scripts/SeedSampleBadges.sql, điền @ExpectedInstance và
+   @ExpectedDatabase đã audit, rồi chạy toàn bộ file. Các tên đã tồn tại
+   trả về Skipped và giữ nguyên thông tin hiện có.
+3) Tải lại trang /admin/badges bằng tài khoản Admin. Huy hiệu mới ở trạng
+   thái hoạt động và chưa có lượt trao. Giữ nguyên nội dung PNG khi bàn
+   giao vì ImagePath của mỗi dòng seed khớp SHA-256 của tệp đi kèm.
+
+12. NHẮN TIN HỖ TRỢ EMPLOYEE – HR/ADMIN — MIGRATION #12
+
+1) Pull code mới nhất trên nhánh bàn giao.
+2) Dừng Backend và tạo Full Backup COPY_ONLY, CHECKSUM của HRShiftManagementDb.
+3) Mở SSMS và chọn đúng database HRShiftManagementDb.
+4) Chạy database/Scripts/UpdateTeamDatabase.sql (hỗ trợ tự động nâng từ #3–#11 lên #12)
+   hoặc chạy riêng database/Scripts/AddEmployeeAdminMessaging.sql nếu đã có đủ #1–#11.
+   Điền đúng @ExpectedInstance và @ExpectedDatabase trước khi chạy.
+5) Khởi động lại Backend và Frontend:
+   - Employee mở mục "Tin nhắn hỗ trợ" (/employee/messages) để gửi tin nhắn.
+   - Admin mở mục "Tin nhắn hỗ trợ" (/admin/messages) để xem danh sách và phản hồi.
