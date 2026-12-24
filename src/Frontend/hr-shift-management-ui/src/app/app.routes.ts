@@ -215,7 +215,7 @@ export const routes: Routes = [
             .then(m => m.Schedule)
       },
 
-     
+
       // US 3.3 - Theo dõi dữ liệu chấm công
       {
         path: 'attendance',
@@ -224,7 +224,7 @@ export const routes: Routes = [
             .then(m => m.ManagerAttendance)
       },
 
-      // US 4.2 - Duyệt hoặc từ chối đơn nghỉ phép
+      // US 4.2 - Duyệt hoặc từ chối đơn nghỉ phép & đổi ca
       {
         path: 'leave-requests',
         loadComponent: () =>
@@ -253,6 +253,20 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/internal-posts/internal-posts')
             .then(m => m.InternalPosts)
+      },
+
+      {
+        path: 'badges',
+        loadComponent: () =>
+          import('./features/achievements/admin-badges')
+            .then(m => m.AdminBadges)
+      },
+
+      {
+        path: 'messages',
+        loadComponent: () =>
+          import('./features/messages/admin-messages')
+            .then(m => m.AdminMessages)
       }
 
     ]

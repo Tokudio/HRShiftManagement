@@ -88,9 +88,10 @@ public class ApplicationDbContext : DbContext
         // Tu dong nap cac Entity Configuration
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(ApplicationDbContext).Assembly,
-            type => type != typeof(LeaveRequestConfiguration)
+            type => type != typeof(LeaveRequestConfiguration) && type != typeof(MessageConfiguration)
         );
         modelBuilder.ApplyConfiguration(new LeaveRequestConfiguration(Database.IsSqlServer()));
+        modelBuilder.ApplyConfiguration(new MessageConfiguration(Database.IsSqlServer()));
         ShiftChangeRequestConfiguration.Configure(modelBuilder.Entity<ShiftChangeRequest>(), Database.IsSqlServer());
     }
 }

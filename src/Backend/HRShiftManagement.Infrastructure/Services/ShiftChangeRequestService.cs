@@ -120,5 +120,8 @@ public sealed class ShiftChangeRequestService(ApplicationDbContext db, TimeProvi
         item.Reason,
         item.Status.ToString(),
         AsUtc(item.CreatedAt),
-        item.UpdatedAt is DateTime updatedAt ? AsUtc(updatedAt) : null);
+        item.UpdatedAt is DateTime updatedAt ? AsUtc(updatedAt) : null,
+        item.RejectionReason,
+        item.ReviewedAtUtc is DateTime reviewedAt ? AsUtc(reviewedAt) : null,
+        item.ReviewedByUserId);
 }

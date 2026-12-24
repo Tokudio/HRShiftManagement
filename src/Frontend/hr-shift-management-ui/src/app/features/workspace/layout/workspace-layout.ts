@@ -110,6 +110,16 @@ export class WorkspaceLayout {
       path: '/manager/payroll'
     },
     {
+      label: 'Huy hiệu & thành tích',
+      icon: '✦',
+      path: '/manager/badges'
+    },
+    {
+      label: 'Tin nhắn hỗ trợ',
+      icon: '✉',
+      path: '/manager/messages'
+    },
+    {
       label: 'Báo cáo',
       icon: '▤',
       path: '/manager/reports'

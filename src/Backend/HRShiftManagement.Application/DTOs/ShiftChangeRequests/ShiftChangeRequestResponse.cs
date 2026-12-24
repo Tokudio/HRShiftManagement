@@ -11,7 +11,10 @@ public sealed record ShiftChangeRequestResponse(
     string Reason,
     string Status,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    string? RejectionReason = null,
+    DateTime? ReviewedAtUtc = null,
+    Guid? ReviewedByUserId = null);
 
 public sealed record ShiftChangeRequestPage(IReadOnlyList<ShiftChangeRequestResponse> Items, int Page, bool HasMore)
 {

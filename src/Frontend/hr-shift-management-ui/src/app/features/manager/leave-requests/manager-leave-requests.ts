@@ -29,19 +29,21 @@ import {
 import {
   formatVietnamTime
 } from '../../../shared/time/vietnam-time';
+import { ManagerShiftChangeRequests } from './manager-shift-change-requests';
 
 // ==========================================
-// US 4.2 - MANAGER DUYET / TU CHOI DON NGHI
+// US 4.2 - MANAGER DUYET / TU CHOI DON NGHI & DOI CA
 // ==========================================
 
 @Component({
   selector: 'app-manager-leave-requests',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ManagerShiftChangeRequests],
   templateUrl: './manager-leave-requests.html',
   styleUrl: './manager-leave-requests.scss'
 })
 export class ManagerLeaveRequests implements OnInit {
+  activeTab: 'leave' | 'shift-change' = 'leave';
 
   private readonly service =
     inject(ManagerLeaveRequestService);

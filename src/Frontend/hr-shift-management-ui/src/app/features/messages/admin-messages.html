@@ -58,7 +58,7 @@
               }
               <p class="conv-preview">
                 @if (conv.lastMessageContent) {
-                  <span>{{ conv.lastMessageSenderRole === 'Admin' ? 'HR/Admin: ' : '' }}</span>
+                  <span>{{ (conv.lastMessageSenderRole === 'Admin' || conv.lastMessageSenderRole === 'Manager') ? 'Quản lý: ' : '' }}</span>
                   {{ conv.lastMessageContent }}
                 } @else {
                   Chưa có tin nhắn
@@ -131,11 +131,11 @@
             <div class="state-box">Chưa có tin nhắn trong cuộc hội thoại này.</div>
           } @else {
             @for (msg of messages(); track msg.id) {
-              <article class="msg-row" [class.mine]="msg.senderRole === 'Admin'">
-                <div class="msg-bubble" [class.mine]="msg.senderRole === 'Admin'">
+              <article class="msg-row" [class.mine]="msg.senderRole === 'Admin' || msg.senderRole === 'Manager'">
+                <div class="msg-bubble" [class.mine]="msg.senderRole === 'Admin' || msg.senderRole === 'Manager'">
                   <div class="msg-meta">
                     <span class="msg-sender">
-                      {{ msg.senderRole === 'Admin' ? msg.senderName + ' (HR/Admin)' : msg.senderName + ' (Nhân viên)' }}
+                      {{ (msg.senderRole === 'Admin' || msg.senderRole === 'Manager') ? msg.senderName + ' (Quản lý)' : msg.senderName + ' (Nhân viên)' }}
                     </span>
                     <time>{{ formatTime(msg.sentAtUtc) }}</time>
                   </div>

@@ -1,0 +1,194 @@
+<section class="shift-change-panel">
+  <h2 class="panel-title">Yêu cầu đổi ca</h2>
+
+  <form class="filter-bar" (ngSubmit)="applyFilter()">
+    <div class="filter-group">
+      <label for="scStatusFilter">Trạng thái</label>
+      <select id="scStatusFilter" name="statusFilter" [(ngModel)]="statusFilter">
+        <option value="All">Tất cả</option>
+        <option value="Pending">Chờ duyệt</option>
+        <option value="Approved">Đã duyệt</option>
+        <option value="Rejected">Từ chối</option>
+      </select>
+    </div>
+
+    <button type="submit" class="btn-filter" [disabled]="loading() || !!savingId()">
+      Lọc
+    </button>
+  </form>
+
+  @if (successMessage()) {
+    <p class="alert alert-success" role="status">{{ successMessage() }}</p>
+  }
+
+  @if (errorMessage()) {
+    <p class="alert alert-error" role="alert">{{ errorMessage() }}</p>
+  }
+
+  <div class="table-container">
+    <table class="sc-table">
+      <thead>
+        <tr>
+          <th>Nhân viên</th>
+          <th>Ca hiện tại</th>
+          <th>Ngày làm</th>
+          <th>Lý do</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="6" class="state-cell">Đang tải danh sách yêu cầu đổi ca...</td></tr>
+        } @else if (!report() || report()!.items.length === 0) {
+          <tr><td colspan="6" class="state-cell">Chưa có yêu cầu đổi ca nào phù hợp.</td></tr>
+        } @else {
+          @for (item of report()!.items; track item.id) {
+            <tr>
+              <td>
+                <strong>{{ item.employeeName }}</strong>
+                <div class="sub-text">Gửi lúc: {{ formatDateTime(item.createdAtUtc) }}</div>
+              </td>
+              <td>{{ item.shiftName }}</td>
+              <td>{{ formatDate(item.workDate) }}</td>
+              <td class="reason-col">
+                <div>{{ item.reason }}</div>
+                @if (item.status === 'Rejected' && item.rejectionReason) {
+                  <div class="reject-note">Lý do từ chối: {{ item.rejectionReason }}</div>
+                }
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.pending]="item.status === 'Pending'"
+                  [class.approved]="item.status === 'Approved'"
+                  [class.rejected]="item.status === 'Rejected'">
+                  {{ statusLabel(item.status) }}
+                </span>
+              </td>
+              <td>
+                @if (item.status === 'Pending') {
+                  <div class="actions">
+                    <button
+                      type="button"
+                      class="btn-approve"
+                      [disabled]="savingId() === item.id"
+                      (click)="openApproveDialog(item)">
+                      Duyệt
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-reject"
+                      [disabled]="savingId() === item.id"
+                      (click)="openRejectDialog(item)">
+                      Từ chối
+                    </button>
+                  </div>
+                } @else {
+                  <span class="sub-text">Đã xử lý</span>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (report(); as res) {
+    @if (res.totalCount > pageSize) {
+      <div class="pager">
+        <button type="button" class="btn-secondary" [disabled]="page <= 1" (click)="loadRequests(page - 1)">
+          Trang trước
+        </button>
+        <span>Trang {{ page }}</span>
+        <button type="button" class="btn-secondary" [disabled]="!res.hasNextPage" (click)="loadRequests(page + 1)">
+          Trang sau
+        </button>
+      </div>
+    }
+  }
+</section>
+
+<!-- Modal Duyet doi ca -->
+@if (approvingItem(); as item) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="approve-sc-title">
+    <div class="modal-card">
+      <h3 id="approve-sc-title">Phê duyệt yêu cầu đổi ca</h3>
+      <p class="modal-info">
+        Nhân viên: <strong>{{ item.employeeName }}</strong> — Ca hiện tại:
+        <strong>{{ item.shiftName }}</strong> ({{ formatDate(item.workDate) }}).
+      </p>
+
+      <div class="form-field">
+        <label for="newShiftSelect">Chuyển sang ca mới (để trống nếu chỉ gỡ khỏi ca cũ)</label>
+        <select id="newShiftSelect" [(ngModel)]="selectedNewShiftId">
+          <option value="">-- Chỉ gỡ phân công ca cũ --</option>
+          @for (shift of shifts(); track shift.id) {
+            <option [value]="shift.id">
+              {{ shift.name }} ({{ shift.startTime }} - {{ shift.endTime }})
+            </option>
+          }
+        </select>
+      </div>
+
+      @if (selectedNewShiftId) {
+        <div class="form-field">
+          <label for="newWorkDateInput">Ngày làm việc của ca mới</label>
+          <input id="newWorkDateInput" type="date" [(ngModel)]="selectedNewWorkDate" />
+        </div>
+      }
+
+      @if (dialogError()) {
+        <p class="alert alert-error" role="alert">{{ dialogError() }}</p>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="closeApproveDialog()" [disabled]="!!savingId()">
+          Hủy
+        </button>
+        <button type="button" class="btn-approve" (click)="confirmApprove()" [disabled]="!!savingId()">
+          {{ savingId() ? 'Đang xử lý...' : 'Xác nhận duyệt' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal Tu choi doi ca -->
+@if (rejectingItem(); as item) {
+  <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reject-sc-title">
+    <div class="modal-card">
+      <h3 id="reject-sc-title">Từ chối yêu cầu đổi ca</h3>
+      <p class="modal-info">
+        Nhân viên: <strong>{{ item.employeeName }}</strong> — Ca:
+        <strong>{{ item.shiftName }}</strong> ({{ formatDate(item.workDate) }}).
+      </p>
+
+      <div class="form-field">
+        <label for="rejectReasonInput">Lý do từ chối *</label>
+        <textarea
+          id="rejectReasonInput"
+          rows="3"
+          maxlength="1000"
+          placeholder="Nhập lý do từ chối yêu cầu đổi ca..."
+          [(ngModel)]="rejectionReason">
+        </textarea>
+      </div>
+
+      @if (dialogError()) {
+        <p class="alert alert-error" role="alert">{{ dialogError() }}</p>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" (click)="closeRejectDialog()" [disabled]="!!savingId()">
+          Hủy
+        </button>
+        <button type="button" class="btn-reject" (click)="confirmReject()" [disabled]="!!savingId()">
+          {{ savingId() ? 'Đang xử lý...' : 'Xác nhận từ chối' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+

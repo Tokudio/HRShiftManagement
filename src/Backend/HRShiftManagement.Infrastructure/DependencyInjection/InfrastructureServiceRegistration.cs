@@ -58,6 +58,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IInternalPostService, InternalPostService>();
 
         services.AddScoped<IShiftChangeRequestService, ShiftChangeRequestService>();
+        services.AddScoped<IManagerShiftChangeRequestService, ManagerShiftChangeRequestService>();
         services.AddScoped<ILeaveRequestLock, SqlServerLeaveRequestLock>();
         services.AddScoped<NotificationPublisher>();
         services.AddScoped<IEmployeeProfileService, EmployeeProfileService>();
