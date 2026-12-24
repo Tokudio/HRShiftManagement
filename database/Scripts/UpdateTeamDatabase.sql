@@ -1,5 +1,5 @@
 -- SQL tổng hợp độc lập. Điền đúng instance/database và chạy toàn bộ file sau khi xác minh backup.
--- Hỗ trợ prefix #3 đến #12 của chuỗi 9.0.2. Nếu một bước lỗi, rollback cả đợt.
+-- Hỗ trợ prefix #3 đến #13 của chuỗi 9.0.2. Nếu một bước lỗi, rollback cả đợt.
 -- Các batch bên dưới lấy từ script từng migration, dùng chung transaction của script tổng hợp.
 DECLARE @ExpectedInstance sysname = NULL;
 DECLARE @ExpectedDatabase sysname = NULL;
@@ -54,9 +54,10 @@ BEGIN TRY
         (9, N'20261214025313_AddEmployeeSalaryRates'),
         (10, N'20261215001219_AddPayrollManagement'),
         (11, N'20261215012725_AddEmployeeAchievements'),
-        (12, N'20261221022409_AddEmployeeAdminMessaging');
+        (12, N'20261221022409_AddEmployeeAdminMessaging'),
+        (13, N'20261223143320_AddShiftChangeRequestReview');
     DECLARE @Before int = (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory);
-    IF @Before NOT BETWEEN 3 AND 12
+    IF @Before NOT BETWEEN 3 AND 13
        OR EXISTS (SELECT Id FROM @TeamMigrations WHERE Step<=@Before
                  EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h
@@ -2668,60 +2669,91 @@ END CATCH;';
     -- AddEmployeeAdminMessaging (#12)
     IF @Before<12
     BEGIN
-        CREATE TABLE [dbo].[Conversations] (
-            [Id] uniqueidentifier NOT NULL,
-            [EmployeeId] uniqueidentifier NOT NULL,
-            [LastMessageAtUtc] datetime2(7) NULL,
-            [CreatedAt] datetime2(7) NOT NULL,
-            [UpdatedAt] datetime2(7) NULL,
-            [CreatedBy] nvarchar(36) NULL,
-            [UpdatedBy] nvarchar(36) NULL,
-            CONSTRAINT [PK_Conversations] PRIMARY KEY ([Id]),
-            CONSTRAINT [FK_Conversations_Users_EmployeeId] FOREIGN KEY ([EmployeeId]) REFERENCES [dbo].[Users] ([Id])
-        );
+        IF OBJECT_ID(N'dbo.Conversations', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [dbo].[Conversations] (
+                [Id] uniqueidentifier NOT NULL,
+                [EmployeeId] uniqueidentifier NOT NULL,
+                [LastMessageAtUtc] datetime2(7) NULL,
+                [CreatedAt] datetime2(7) NOT NULL,
+                [UpdatedAt] datetime2(7) NULL,
+                [CreatedBy] nvarchar(36) NULL,
+                [UpdatedBy] nvarchar(36) NULL,
+                CONSTRAINT [PK_Conversations] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_Conversations_Users_EmployeeId] FOREIGN KEY ([EmployeeId]) REFERENCES [dbo].[Users] ([Id])
+            );
+        END;
 
-        CREATE TABLE [dbo].[Messages] (
-            [Id] uniqueidentifier NOT NULL,
-            [ConversationId] uniqueidentifier NOT NULL,
-            [SenderId] uniqueidentifier NOT NULL,
-            [Content] nvarchar(max) NOT NULL,
-            [SentAtUtc] datetime2(7) NOT NULL,
-            [CreatedAt] datetime2(7) NOT NULL,
-            [UpdatedAt] datetime2(7) NULL,
-            [CreatedBy] nvarchar(36) NULL,
-            [UpdatedBy] nvarchar(36) NULL,
-            CONSTRAINT [PK_Messages] PRIMARY KEY ([Id]),
-            CONSTRAINT [CK_Messages_Content_Length] CHECK (LEN([Content]) <= 5000),
-            CONSTRAINT [CK_Messages_Content_NotEmpty] CHECK (LEN(LTRIM(RTRIM([Content]))) > 0),
-            CONSTRAINT [FK_Messages_Conversations_ConversationId] FOREIGN KEY ([ConversationId]) REFERENCES [dbo].[Conversations] ([Id]),
-            CONSTRAINT [FK_Messages_Users_SenderId] FOREIGN KEY ([SenderId]) REFERENCES [dbo].[Users] ([Id])
-        );
+        IF OBJECT_ID(N'dbo.Messages', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [dbo].[Messages] (
+                [Id] uniqueidentifier NOT NULL,
+                [ConversationId] uniqueidentifier NOT NULL,
+                [SenderId] uniqueidentifier NOT NULL,
+                [Content] nvarchar(max) NOT NULL,
+                [SentAtUtc] datetime2(7) NOT NULL,
+                [CreatedAt] datetime2(7) NOT NULL,
+                [UpdatedAt] datetime2(7) NULL,
+                [CreatedBy] nvarchar(36) NULL,
+                [UpdatedBy] nvarchar(36) NULL,
+                CONSTRAINT [PK_Messages] PRIMARY KEY ([Id]),
+                CONSTRAINT [CK_Messages_Content_Length] CHECK (LEN([Content]) <= 5000),
+                CONSTRAINT [CK_Messages_Content_NotEmpty] CHECK (LEN(LTRIM(RTRIM([Content]))) > 0),
+                CONSTRAINT [FK_Messages_Conversations_ConversationId] FOREIGN KEY ([ConversationId]) REFERENCES [dbo].[Conversations] ([Id]),
+                CONSTRAINT [FK_Messages_Users_SenderId] FOREIGN KEY ([SenderId]) REFERENCES [dbo].[Users] ([Id])
+            );
+        END;
 
-        CREATE UNIQUE INDEX [IX_Conversations_EmployeeId]
-            ON [dbo].[Conversations] ([EmployeeId]);
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Conversations', N'U') AND name = N'IX_Conversations_EmployeeId')
+            CREATE UNIQUE INDEX [IX_Conversations_EmployeeId]
+                ON [dbo].[Conversations] ([EmployeeId]);
 
-        CREATE INDEX [IX_Conversations_LastMessageAtUtc_Id]
-            ON [dbo].[Conversations] ([LastMessageAtUtc] DESC, [Id] DESC);
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Conversations', N'U') AND name = N'IX_Conversations_LastMessageAtUtc_Id')
+            CREATE INDEX [IX_Conversations_LastMessageAtUtc_Id]
+                ON [dbo].[Conversations] ([LastMessageAtUtc] DESC, [Id] DESC);
 
-        CREATE INDEX [IX_Messages_ConversationId_SentAtUtc_Id]
-            ON [dbo].[Messages] ([ConversationId], [SentAtUtc], [Id]);
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Messages', N'U') AND name = N'IX_Messages_ConversationId_SentAtUtc_Id')
+            CREATE INDEX [IX_Messages_ConversationId_SentAtUtc_Id]
+                ON [dbo].[Messages] ([ConversationId], [SentAtUtc], [Id]);
 
-        CREATE INDEX [IX_Messages_SenderId]
-            ON [dbo].[Messages] ([SenderId]);
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Messages', N'U') AND name = N'IX_Messages_SenderId')
+            CREATE INDEX [IX_Messages_SenderId]
+                ON [dbo].[Messages] ([SenderId]);
 
-        INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
-        VALUES (N'20261221022409_AddEmployeeAdminMessaging', N'9.0.2');
+        IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId = N'20261221022409_AddEmployeeAdminMessaging')
+            INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
+            VALUES (N'20261221022409_AddEmployeeAdminMessaging', N'9.0.2');
     END;
 
-    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>12
+    -- AddShiftChangeRequestReview (#13)
+    IF @Before<13
+    BEGIN
+        IF COL_LENGTH(N'dbo.ShiftChangeRequests', N'RejectionReason') IS NULL
+            ALTER TABLE [dbo].[ShiftChangeRequests] ADD [RejectionReason] nvarchar(1000) NULL;
+
+        IF COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedAtUtc') IS NULL
+            ALTER TABLE [dbo].[ShiftChangeRequests] ADD [ReviewedAtUtc] datetime2(7) NULL;
+
+        IF COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedByUserId') IS NULL
+            ALTER TABLE [dbo].[ShiftChangeRequests] ADD [ReviewedByUserId] uniqueidentifier NULL;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId = N'20261223143320_AddShiftChangeRequestReview')
+            INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
+            VALUES (N'20261223143320_AddShiftChangeRequestReview', N'9.0.2');
+    END;
+
+    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>13
        OR EXISTS (SELECT Id FROM @TeamMigrations EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM @TeamTables WHERE OBJECT_ID(N'dbo.'+Name,N'U') IS NULL)
+       OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'RejectionReason') IS NULL
+       OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedAtUtc') IS NULL
+       OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedByUserId') IS NULL
        OR EXISTS (SELECT 1 FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1)
        OR EXISTS (SELECT 1 FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1)
         THROW 51729,N'Hậu kiểm migration history, schema hoặc constraint thất bại.',1;
 
     COMMIT TRANSACTION;
-    SELECT DB_NAME() AS DatabaseName, @Before AS MigrationsBefore, 12 AS MigrationsAfter;
+    SELECT DB_NAME() AS DatabaseName, @Before AS MigrationsBefore, 13 AS MigrationsAfter;
 END TRY
 BEGIN CATCH
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;

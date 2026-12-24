@@ -10,14 +10,14 @@ Pull code → xác minh đích và audit → tạm dừng tác vụ ghi → back
 xác minh → chạy từng script còn thiếu → kiểm tra schema → khởi động lại ứng
 dụng → kiểm thử các chức năng của baseline.
 
-Đồng bộ nhanh đến #12 trong SSMS
+Đồng bộ nhanh đến #13 trong SSMS
 
 1) Pull code mới nhất trên nhánh nhóm công bố. Xác minh đích và lịch sử theo mục 1 và 2.
 2) Dừng Backend và mọi tác vụ ghi. Tạo Full Backup COPY_ONLY, CHECKSUM và
    kiểm tra HEADERONLY, VERIFYONLY theo mục 3.
 3) Mở SSMS, chọn đúng database HRShiftManagementDb, mở database/Scripts/UpdateTeamDatabase.sql.
    Điền @ExpectedInstance và @ExpectedDatabase, rồi chạy toàn bộ file.
-4) Script hỗ trợ history là prefix liên tục từ #3 đến #12, ProductVersion 9.0.2.
+4) Script hỗ trợ history là prefix liên tục từ #3 đến #13, ProductVersion 9.0.2.
    Script chỉ thêm migration còn thiếu. Nếu lỗi, rollback cả đợt. Nếu sai
    baseline, dừng để audit. Chọn script tổng hợp hoặc từng script, một lần
    cho mỗi migration. Không chạy thêm dotnet ef database update.
@@ -74,6 +74,7 @@ Lịch sử mong đợi, tất cả ProductVersion 9.0.2
   #10 20261215001219_AddPayrollManagement
   #11 20261215012725_AddEmployeeAchievements
   #12 20261221022409_AddEmployeeAdminMessaging
+  #13 20261223143320_AddShiftChangeRequestReview
 
 - Sau #3, baseline gồm dbo.__EFMigrationsHistory, dbo.Users, dbo.RefreshTokens,
   dbo.Shifts, dbo.ShiftAssignments và dbo.EmployeeProfiles.
@@ -99,7 +100,8 @@ Migration hợp lệ đã có       | Script cần chạy theo thứ tự
 9 — từ #1 đến #9             | Xác minh EmployeeSalaryRates → AddPayrollManagement.sql
 10 — từ #1 đến #10           | Xác minh Payroll → AddEmployeeAchievements.sql
 11 — từ #1 đến #11           | Xác minh schema → AddEmployeeAdminMessaging.sql (hoặc UpdateTeamDatabase.sql)
-12 — từ #1 đến #12           | Xác minh schema và ứng dụng. Không cần chạy script cập nhật
+12 — từ #1 đến #12           | Xác minh schema → AddShiftChangeRequestReview.sql (hoặc UpdateTeamDatabase.sql)
+13 — từ #1 đến #13           | Xác minh schema và ứng dụng. Không cần chạy script cập nhật
 
 Sau khi đi đến #10 theo quy trình từng script, tiếp tục mục 10 để đồng bộ #11.
 

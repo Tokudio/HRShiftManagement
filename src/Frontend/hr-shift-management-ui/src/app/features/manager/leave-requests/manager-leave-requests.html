@@ -3,8 +3,29 @@
   <div class="page-content">
 
     <p class="page-description">
-      Xử lý đơn chờ duyệt và cập nhật lịch làm việc liên quan
+      Xử lý đơn nghỉ phép, đơn đổi ca chờ duyệt và cập nhật lịch làm việc liên quan
     </p>
+
+    <nav class="request-tab-bar" aria-label="Chuyển đổi danh sách đơn">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab === 'leave'"
+        (click)="activeTab = 'leave'">
+        Đơn nghỉ phép
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab === 'shift-change'"
+        (click)="activeTab = 'shift-change'">
+        Đơn đổi ca
+      </button>
+    </nav>
+
+    @if (activeTab === 'shift-change') {
+      <app-manager-shift-change-requests />
+    } @else {
 
     <!-- KHUNG DANH SACH -->
     <section class="leave-panel">
@@ -209,6 +230,8 @@
       </p>
 
     </section>
+
+    }
 
   </div>
 

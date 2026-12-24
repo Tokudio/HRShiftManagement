@@ -130,7 +130,7 @@ public sealed class MessagingService(
         CancellationToken ct)
     {
         ValidatePaging(page, pageSize);
-        await EnsureActiveUserAsync(adminId, UserRole.Admin, ct);
+        await EnsureActiveSupportUserAsync(adminId, ct);
 
         var query =
             from c in db.Conversations.AsNoTracking()
@@ -224,7 +224,7 @@ public sealed class MessagingService(
         CancellationToken ct)
     {
         ValidatePaging(page, pageSize);
-        await EnsureActiveUserAsync(adminId, UserRole.Admin, ct);
+        await EnsureActiveSupportUserAsync(adminId, ct);
 
         bool exists = await db.Conversations
             .AsNoTracking()
@@ -251,7 +251,7 @@ public sealed class MessagingService(
         SendMessageRequest request,
         CancellationToken ct)
     {
-        var admin = await EnsureActiveUserAsync(adminId, UserRole.Admin, ct);
+        var admin = await EnsureActiveSupportUserAsync(adminId, ct);
         var content = ValidateContent(request?.Content);
 
         var conversation = await db.Conversations
@@ -374,6 +374,18 @@ public sealed class MessagingService(
             .FirstOrDefaultAsync(u =>
                 u.Id == userId &&
                 u.Role == requiredRole &&
+                u.Status == UserStatus.Active, ct);
+
+        return user ?? throw new UnauthorizedAccessException("Tài khoản không hợp lệ hoặc đã bị khóa.");
+    }
+
+    private async Task<User> EnsureActiveSupportUserAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u =>
+                u.Id == userId &&
+                (u.Role == UserRole.Admin || u.Role == UserRole.Manager) &&
                 u.Status == UserStatus.Active, ct);
 
         return user ?? throw new UnauthorizedAccessException("Tài khoản không hợp lệ hoặc đã bị khóa.");
