@@ -9,6 +9,9 @@ import {
   LeaveDecisionResponse
 } from '../models/manager-leave-request.model';
 
+// US 4.2 - Duyet hoac tu choi don nghi phep
+// US 6.3 - Xem bao cao cham cong va nghi phep
+
 @Injectable({
   providedIn: 'root'
 })
@@ -20,25 +23,51 @@ export class ManagerLeaveRequestService {
     `${environment.apiBaseUrl}/manager/leave-requests`;
 
   // ==========================================
-  // 1. LAY TAT CA DON NGHI PHEP
+  // 1. LAY DANH SACH DON NGHI PHEP
+  // US 4.2 VA US 6.3
   // ==========================================
-
-  // GET /api/manager/leave-requests
-  //
-  // Bao gom:
-  // Pending  - Cho duyet
-  // Approved - Da duyet
-  // Rejected - Da tu choi
 
   getAll(
     page: number = 1,
-    pageSize: number = 20
+    pageSize: number = 20,
+    employeeId?: string,
+    fromDate?: string,
+    toDate?: string
   ): Observable<ManagerLeaveRequestPage> {
 
-    const params = new HttpParams()
+    // Thiet lap phan trang
+    let params = new HttpParams()
       .set('page', page.toString())
       .set('pageSize', pageSize.toString());
 
+    // Loc theo nhan vien
+    if (employeeId?.trim()) {
+
+      params = params.set(
+        'employeeId',
+        employeeId.trim()
+      );
+    }
+
+    // Loc theo ngay bat dau
+    if (fromDate) {
+
+      params = params.set(
+        'fromDate',
+        fromDate
+      );
+    }
+
+    // Loc theo ngay ket thuc
+    if (toDate) {
+
+      params = params.set(
+        'toDate',
+        toDate
+      );
+    }
+
+    // Goi API lay danh sach don nghi phep
     return this.http.get<ManagerLeaveRequestPage>(
       this.apiUrl,
       { params }

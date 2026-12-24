@@ -1,0 +1,1373 @@
+<!-- US 6.1 - Xem bao cao nhan su -->
+<!-- US 6.3 - Xem bao cao cham cong va nghi phep -->
+
+<div class="hr-report-page">
+
+  <!-- ======================================== -->
+  <!-- 1. THONG BAO POPUP -->
+  <!-- ======================================== -->
+
+  @if (successMessage || errorMessage) {
+
+    <div
+      class="toast-notification"
+      [class.toast-success]="successMessage"
+      [class.toast-error]="errorMessage"
+      role="alert">
+
+      <div class="toast-icon">
+        {{ successMessage ? '✓' : '!' }}
+      </div>
+
+      <div class="toast-content">
+
+        <strong>
+          {{ successMessage ? 'Thành công' : 'Thông báo' }}
+        </strong>
+
+        <span>
+          {{ successMessage || errorMessage }}
+        </span>
+
+      </div>
+
+      <button
+        type="button"
+        class="toast-close"
+        aria-label="Đóng thông báo"
+        (click)="closeNotification()">
+        ×
+      </button>
+
+    </div>
+
+  }
+
+  <!-- ======================================== -->
+  <!-- 2. TIEU DE TRANG -->
+  <!-- ======================================== -->
+
+  <div class="report-header">
+
+    <div class="header-content">
+
+      <div class="breadcrumb">
+        Workspace / Báo cáo nhân sự
+      </div>
+
+      <h1>Báo cáo nhân sự</h1>
+
+    </div>
+
+  </div>
+
+  <!-- ======================================== -->
+  <!-- 3. NOI DUNG CHINH -->
+  <!-- ======================================== -->
+
+  <div class="report-content">
+
+    <p class="page-description">
+      Báo cáo nhân sự, chấm công và nghỉ phép
+      theo khoảng thời gian.
+    </p>
+
+    <div class="report-container">
+
+      <!-- ==================================== -->
+      <!-- 4. BO LOC BAO CAO -->
+      <!-- ==================================== -->
+
+      <form
+        class="report-filter"
+        (ngSubmit)="generateReport()">
+
+        <!-- Khoang thoi gian -->
+
+        <div class="filter-group date-group">
+
+          <label for="fromDate">
+            Khoảng thời gian
+          </label>
+
+          <div class="date-range">
+
+            <input
+              type="date"
+              id="fromDate"
+              name="fromDate"
+              aria-label="Từ ngày"
+              [(ngModel)]="fromDate"
+              [disabled]="loading"
+              required>
+
+            <span class="date-separator">
+              –
+            </span>
+
+            <input
+              type="date"
+              id="toDate"
+              name="toDate"
+              aria-label="Đến ngày"
+              [(ngModel)]="toDate"
+              [disabled]="loading"
+              required>
+
+          </div>
+
+        </div>
+
+        <!-- Phong ban -->
+
+        <div class="filter-group department-group">
+
+          <label for="department">
+            Phòng ban
+          </label>
+
+          <select
+            id="department"
+            name="department"
+            [(ngModel)]="department"
+            [disabled]="loading">
+
+            <option value="">
+              Tất cả phòng ban
+            </option>
+
+            @for (item of departments; track item) {
+
+              <option [value]="item">
+                {{ item }}
+              </option>
+
+            }
+
+          </select>
+
+        </div>
+
+        <!-- Nut chuc nang -->
+
+        <div class="filter-actions">
+
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="loading">
+
+            @if (loading) {
+
+              <span class="spinner-small"></span>
+              Đang tạo...
+
+            } @else {
+
+              Tạo báo cáo
+
+            }
+
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-export"
+            [disabled]="loading || !report || filtersChanged"
+            (click)="exportReport()">
+
+            Xuất báo cáo
+
+          </button>
+
+        </div>
+
+      </form>
+
+      <!-- ==================================== -->
+      <!-- 5. TRANG THAI DANG TAI -->
+      <!-- ==================================== -->
+
+      @if (loading) {
+
+        <div class="loading-container" role="status">
+
+          <div class="loading-spinner"></div>
+
+          <p>Đang tải dữ liệu báo cáo...</p>
+
+        </div>
+
+      }
+
+      <!-- ==================================== -->
+      <!-- 6. BON THE THONG KE -->
+      <!-- ==================================== -->
+
+      @if (!loading && report) {
+
+        @if (filtersChanged) {
+
+          <div class="filter-notice">
+
+            Bộ lọc đã thay đổi. Vui lòng nhấn
+            <strong>Tạo báo cáo</strong>
+            để cập nhật dữ liệu.
+
+          </div>
+
+        }
+
+        <div class="summary-grid">
+
+          <div class="summary-card">
+
+            <div class="summary-label">
+              Tổng nhân viên
+            </div>
+
+            <div class="summary-value">
+              {{ totalEmployees }}
+            </div>
+
+          </div>
+
+          <div class="summary-card">
+
+            <div class="summary-label">
+              Đang làm
+            </div>
+
+            <div class="summary-value">
+              {{ workingEmployees }}
+            </div>
+
+          </div>
+
+          <div class="summary-card">
+
+            <div class="summary-label">
+              Đang nghỉ
+            </div>
+
+            <div class="summary-value">
+              {{ restingEmployees }}
+            </div>
+
+          </div>
+
+          <div class="summary-card">
+
+            <div class="summary-label">
+              Nghỉ phép hôm nay
+            </div>
+
+            <div class="summary-value">
+              {{ onLeaveToday }}
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- ================================== -->
+        <!-- 7. DANH SACH NHOM BAO CAO -->
+        <!-- ================================== -->
+
+        <div class="report-table-wrapper">
+
+          <table class="report-table">
+
+            <thead>
+
+              <tr>
+                <th scope="col">Nhóm báo cáo</th>
+                <th scope="col">Nội dung</th>
+                <th scope="col">Trạng thái</th>
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              @for (group of reportGroups; track group.type) {
+
+                <tr
+                  class="report-row"
+                  (click)="openReport(group.type)">
+
+                  <td>
+
+                    <button
+                      type="button"
+                      class="report-name"
+                      [attr.aria-label]="'Xem báo cáo ' + group.name"
+                      (click)="$event.stopPropagation();
+                               openReport(group.type)">
+
+                      {{ group.name }}
+
+                    </button>
+
+                  </td>
+
+                  <td class="report-description">
+
+                    {{ group.description }}
+
+                  </td>
+
+                  <td>
+
+                    @if (filtersChanged) {
+
+                      <span class="status-badge status-pending">
+                        Chờ cập nhật
+                      </span>
+
+                    } @else {
+
+                      <span class="status-badge status-ready">
+                        Sẵn sàng
+                      </span>
+
+                    }
+
+                  </td>
+
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      }
+
+      <!-- ==================================== -->
+      <!-- 8. KHONG CO DU LIEU -->
+      <!-- ==================================== -->
+
+      @if (!loading && !report) {
+
+        <div class="empty-state">
+
+          <div class="empty-icon">
+            ▤
+          </div>
+
+          <h3>Chưa có dữ liệu báo cáo</h3>
+
+          <p>
+            Vui lòng kiểm tra khoảng thời gian
+            và tạo lại báo cáo.
+          </p>
+
+          <button
+            type="button"
+            class="btn btn-primary"
+            (click)="generateReport()">
+
+            Thử lại
+
+          </button>
+
+        </div>
+
+      }
+
+    </div>
+
+  </div>
+
+  <!-- ======================================== -->
+  <!-- 9. POPUP CHI TIET BAO CAO -->
+  <!-- ======================================== -->
+
+  @if (selectedReport && report) {
+
+    <div
+      class="modal-overlay"
+      (click)="closeReport()">
+
+      <div
+        class="report-modal"
+        [class.report-modal-wide]="selectedReport !== 'employees'"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="report-detail-title"
+        (keydown.escape)="closeReport()"
+        (click)="$event.stopPropagation()">
+
+        <!-- Tieu de Popup -->
+
+        <div class="modal-header">
+
+          <div>
+
+            <h2 id="report-detail-title">
+              {{ reportTitle }}
+            </h2>
+
+            @if (selectedReport === 'employees') {
+
+              <p>
+                {{ formatDate(report.fromDate) }}
+                –
+                {{ formatDate(report.toDate) }}
+              </p>
+
+            } @else {
+
+              <p>
+                Theo dõi dữ liệu theo nhân viên
+                và khoảng thời gian.
+              </p>
+
+            }
+
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Đóng báo cáo"
+            autofocus
+            (click)="closeReport()">
+
+            ×
+
+          </button>
+
+        </div>
+
+        <!-- Noi dung Popup -->
+
+        <div class="modal-body">
+
+          <!-- ================================ -->
+          <!-- 10. BAO CAO NHAN SU - US 6.1 -->
+          <!-- ================================ -->
+
+          @if (selectedReport === 'employees') {
+
+            <div class="report-information">
+
+              <span>Phòng ban</span>
+
+              <strong>
+                {{ appliedFilter?.department || 'Tất cả phòng ban' }}
+              </strong>
+
+            </div>
+
+            <div class="detail-section">
+
+              <h3>Tổng quan nhân sự</h3>
+
+              <div class="detail-grid">
+
+                <div class="detail-card">
+
+                  <span>Tổng nhân viên</span>
+
+                  <strong>
+                    {{ report.employees.totalEmployees }}
+                  </strong>
+
+                </div>
+
+                <div class="detail-card">
+
+                  <span>Đang hoạt động</span>
+
+                  <strong class="text-success">
+                    {{ report.employees.activeEmployees }}
+                  </strong>
+
+                </div>
+
+                <div class="detail-card">
+
+                  <span>Ngừng hoạt động</span>
+
+                  <strong class="text-warning">
+                    {{ report.employees.inactiveEmployees }}
+                  </strong>
+
+                </div>
+
+                <div class="detail-card">
+
+                  <span>Bị khóa</span>
+
+                  <strong class="text-danger">
+                    {{ report.employees.lockedEmployees }}
+                  </strong>
+
+                </div>
+
+                <div class="detail-card">
+
+                  <span>Nhân viên mới trong kỳ</span>
+
+                  <strong class="text-primary">
+                    {{ report.employees.newEmployees }}
+                  </strong>
+
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- Thong ke theo phong ban -->
+
+            <div class="detail-section">
+
+              <h3>Thống kê theo phòng ban</h3>
+
+              <div class="detail-table-wrapper">
+
+                <table class="detail-table">
+
+                  <thead>
+
+                    <tr>
+                      <th>Phòng ban</th>
+                      <th>Tổng NV</th>
+                      <th>Hoạt động</th>
+                      <th>Ngừng HĐ</th>
+                      <th>Bị khóa</th>
+                      <th>NV mới</th>
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    @for (
+                      item of report.departments;
+                      track item.department
+                    ) {
+
+                      <tr>
+
+                        <td>{{ item.department }}</td>
+
+                        <td>{{ item.totalEmployees }}</td>
+
+                        <td class="text-success">
+                          {{ item.activeEmployees }}
+                        </td>
+
+                        <td class="text-warning">
+                          {{ item.inactiveEmployees }}
+                        </td>
+
+                        <td class="text-danger">
+                          {{ item.lockedEmployees }}
+                        </td>
+
+                        <td class="text-primary">
+                          {{ item.newEmployees }}
+                        </td>
+
+                      </tr>
+
+                    } @empty {
+
+                      <tr>
+
+                        <td colspan="6" class="empty-table">
+                          Không có dữ liệu phòng ban.
+                        </td>
+
+                      </tr>
+
+                    }
+
+                  </tbody>
+
+                </table>
+
+              </div>
+
+            </div>
+
+          }
+
+          <!-- ================================ -->
+          <!-- 11. THONG KE TONG HOP US 6.1 -->
+          <!-- ================================ -->
+
+          @if (
+            selectedReport === 'attendance' ||
+            selectedReport === 'leave'
+          ) {
+
+            <details class="summary-details">
+
+              <summary>
+                Xem thống kê tổng hợp
+              </summary>
+
+              <div class="summary-scope">
+
+                {{ appliedFilter?.department || 'Tất cả phòng ban' }}
+
+                ·
+
+                {{ formatDate(report.fromDate) }}
+
+                –
+
+                {{ formatDate(report.toDate) }}
+
+              </div>
+
+              @if (selectedReport === 'attendance') {
+
+                <div class="detail-grid">
+
+                  <div class="detail-card">
+
+                    <span>Tổng số ca</span>
+
+                    <strong>
+                      {{ report.attendance.assignedShifts }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Đã check-in</span>
+
+                    <strong class="text-primary">
+                      {{ report.attendance.checkedInShifts }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Hoàn thành</span>
+
+                    <strong class="text-success">
+                      {{ report.attendance.completedShifts }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Đi muộn</span>
+
+                    <strong class="text-warning">
+                      {{ report.attendance.lateCheckIns }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Thiếu check-in</span>
+
+                    <strong class="text-danger">
+                      {{ report.attendance.missingCheckIns }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Thiếu check-out</span>
+
+                    <strong class="text-danger">
+                      {{ report.attendance.missingCheckOuts }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Tổng giờ làm việc</span>
+
+                    <strong class="text-primary">
+                      {{
+                        report.attendance.totalWorkingHours
+                          | number:'1.0-2'
+                      }}
+                      giờ
+                    </strong>
+
+                  </div>
+
+                </div>
+
+              }
+
+              @if (selectedReport === 'leave') {
+
+                <div class="detail-grid">
+
+                  <div class="detail-card">
+
+                    <span>Tổng số đơn</span>
+
+                    <strong>
+                      {{ report.leave.totalRequests }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Đã duyệt</span>
+
+                    <strong class="text-success">
+                      {{ report.leave.approvedRequests }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Chờ duyệt</span>
+
+                    <strong class="text-warning">
+                      {{ report.leave.pendingRequests }}
+                    </strong>
+
+                  </div>
+
+                  <div class="detail-card">
+
+                    <span>Đã từ chối</span>
+
+                    <strong class="text-danger">
+                      {{ report.leave.rejectedRequests }}
+                    </strong>
+
+                  </div>
+
+                </div>
+
+              }
+
+            </details>
+
+            <!-- ============================== -->
+            <!-- 12. BO LOC CHI TIET US 6.3 -->
+            <!-- ============================== -->
+
+            <div class="detail-filter-section">
+
+              <h3>Chi tiết theo nhân viên</h3>
+
+              @if (appliedFilter?.department) {
+
+                <p class="detail-scope-note">
+                  Danh sách chi tiết sử dụng bộ lọc nhân viên
+                  và thời gian riêng, áp dụng cho tất cả phòng ban.
+                </p>
+
+              }
+
+              <form
+                class="detail-filter"
+                (ngSubmit)="applyDetailFilters()">
+
+                <!-- Nhan vien -->
+
+                <div class="filter-group detail-employee">
+
+                  <label for="detailEmployee">
+                    Nhân viên
+                  </label>
+
+                  <select
+                    id="detailEmployee"
+                    name="detailEmployee"
+                    [(ngModel)]="employeeId"
+                    [disabled]="detailLoading">
+
+                    <option value="">
+                      Tất cả nhân viên
+                    </option>
+
+                    @for (
+                      employee of employees;
+                      track employee.id
+                    ) {
+
+                      <option [value]="employee.id">
+                        {{ employee.fullName }}
+                      </option>
+
+                    }
+
+                  </select>
+
+                </div>
+
+                <!-- Tu ngay -->
+
+                <div class="filter-group detail-date">
+
+                  <label for="detailFromDate">
+                    Từ ngày
+                  </label>
+
+                  <input
+                    type="date"
+                    id="detailFromDate"
+                    name="detailFromDate"
+                    [(ngModel)]="detailFromDate"
+                    [disabled]="detailLoading"
+                    required>
+
+                </div>
+
+                <!-- Den ngay -->
+
+                <div class="filter-group detail-date">
+
+                  <label for="detailToDate">
+                    Đến ngày
+                  </label>
+
+                  <input
+                    type="date"
+                    id="detailToDate"
+                    name="detailToDate"
+                    [(ngModel)]="detailToDate"
+                    [disabled]="detailLoading"
+                    required>
+
+                </div>
+
+                <!-- Nut chuc nang -->
+
+                <div class="detail-filter-actions">
+
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    [disabled]="detailLoading">
+
+                    @if (detailLoading) {
+
+                      <span class="spinner-small"></span>
+                      Đang tải...
+
+                    } @else {
+
+                      Áp dụng
+
+                    }
+
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    [disabled]="detailLoading"
+                    (click)="resetDetailFilters()">
+
+                    Đặt lại
+
+                  </button>
+
+                </div>
+
+              </form>
+
+            </div>
+
+            <!-- ============================== -->
+            <!-- 13. THONG BAO LOI -->
+            <!-- ============================== -->
+
+            @if (employeeError) {
+
+              <div class="detail-error" role="alert">
+                {{ employeeError }}
+              </div>
+
+            }
+
+            @if (detailError) {
+
+              <div class="detail-error" role="alert">
+                {{ detailError }}
+              </div>
+
+            }
+
+            @if (
+              detailFiltersChanged &&
+              !detailLoading &&
+              !detailError
+            ) {
+
+              <div class="filter-notice">
+
+                Bộ lọc đã thay đổi.
+                Nhấn <strong>Áp dụng</strong>
+                để cập nhật kết quả.
+
+              </div>
+
+            }
+
+            <!-- ============================== -->
+            <!-- 14. TRANG THAI DANG TAI -->
+            <!-- ============================== -->
+
+            @if (detailLoading) {
+
+              <div class="detail-loading" role="status">
+
+                <div class="loading-spinner"></div>
+
+                <p>Đang tải dữ liệu chi tiết...</p>
+
+              </div>
+
+            }
+
+            @if (!detailLoading && !detailError) {
+
+              <!-- ============================ -->
+              <!-- 15. BANG BAO CAO CHAM CONG -->
+              <!-- ============================ -->
+
+              @if (selectedReport === 'attendance') {
+
+                <div class="detail-section">
+
+                  <div class="detail-section-header">
+
+                    <h3>Danh sách chấm công</h3>
+
+                    <span class="record-count">
+                      {{ detailTotalCount }} bản ghi
+                    </span>
+
+                  </div>
+
+                  <div class="detail-table-wrapper">
+
+                    <table
+                      class="detail-table attendance-report-table">
+
+                      <thead>
+
+                        <tr>
+                          <th>STT</th>
+                          <th>Nhân viên</th>
+                          <th>Ngày làm việc</th>
+                          <th>Ca làm</th>
+                          <th>Check-in</th>
+                          <th>Check-out</th>
+                          <th>Trạng thái</th>
+                        </tr>
+
+                      </thead>
+
+                      <tbody>
+
+                        @for (
+                          row of attendanceRows;
+                          track row.shiftAssignmentId;
+                          let i = $index
+                        ) {
+
+                          <tr>
+
+                            <!-- So thu tu -->
+
+                            <td>
+
+                              {{
+                                (detailPage - 1)
+                                * detailPageSize + i + 1
+                              }}
+
+                            </td>
+
+                            <!-- Ten nhan vien -->
+
+                            <td class="employee-name">
+
+                              {{ row.employeeName }}
+
+                            </td>
+
+                            <!-- Ngay lam viec -->
+
+                            <td class="date-cell">
+
+                              {{ formatDate(row.workDate) }}
+
+                            </td>
+
+                            <!-- Ca lam -->
+
+                            <td>
+
+                              <div class="shift-information">
+
+                                <strong>
+                                  {{ row.shiftName }}
+                                </strong>
+
+                                <small>
+
+                                  {{ formatTime(row.scheduledStartUtc) }}
+
+                                  –
+
+                                  {{ formatTime(row.scheduledEndUtc) }}
+
+                                </small>
+
+                              </div>
+
+                            </td>
+
+                            <!-- Check-in -->
+
+                            <td>
+
+                              <div class="attendance-time">
+
+                                <span
+                                  [class.text-warning]="isLate(row)">
+
+                                  {{ formatDateTime(row.checkedInAtUtc) }}
+
+                                </span>
+
+                                @if (isLate(row)) {
+
+                                  <small class="late-label">
+                                    Đi muộn
+                                  </small>
+
+                                }
+
+                              </div>
+
+                            </td>
+
+                            <!-- Check-out -->
+
+                            <td>
+
+                              <span class="checkout-time">
+
+                                {{ formatDateTime(row.checkedOutAtUtc) }}
+
+                              </span>
+
+                            </td>
+
+                            <!-- Trang thai -->
+
+                            <td>
+
+                              <span
+                                class="status-badge"
+                                [ngClass]="attendanceStatusClass(row.status)">
+
+                                {{ attendanceStatusText(row.status) }}
+
+                              </span>
+
+                            </td>
+
+                          </tr>
+
+                        } @empty {
+
+                          <tr>
+
+                            <td colspan="7" class="empty-table">
+
+                              Không có dữ liệu chấm công
+                              trong khoảng thời gian đã chọn.
+
+                            </td>
+
+                          </tr>
+
+                        }
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
+
+              }
+
+              <!-- ============================ -->
+              <!-- 16. BANG BAO CAO NGHI PHEP -->
+              <!-- ============================ -->
+
+              @if (selectedReport === 'leave') {
+
+                <div class="detail-section">
+
+                  <div class="detail-section-header">
+
+                    <h3>Danh sách nghỉ phép</h3>
+
+                    <span class="record-count">
+                      {{ detailTotalCount }} đơn
+                    </span>
+
+                  </div>
+
+                  <div class="detail-table-wrapper">
+
+                    <table
+                      class="detail-table leave-report-table">
+
+                      <thead>
+
+                        <tr>
+                          <th>STT</th>
+                          <th>Nhân viên</th>
+                          <th>Bắt đầu nghỉ</th>
+                          <th>Kết thúc nghỉ</th>
+                          <th>Lý do nghỉ phép</th>
+                          <th>Trạng thái</th>
+                        </tr>
+
+                      </thead>
+
+                      <tbody>
+
+                        @for (
+                          row of leaveRows;
+                          track row.id;
+                          let i = $index
+                        ) {
+
+                          <tr>
+
+                            <!-- So thu tu -->
+
+                            <td>
+
+                              {{
+                                (detailPage - 1)
+                                * detailPageSize + i + 1
+                              }}
+
+                            </td>
+
+                            <!-- Ten nhan vien -->
+
+                            <td class="employee-name">
+
+                              {{ row.employeeName }}
+
+                            </td>
+
+                            <!-- Bat dau nghi -->
+
+                            <td class="leave-time">
+
+                              {{ formatDateTime(row.startTimeUtc) }}
+
+                            </td>
+
+                            <!-- Ket thuc nghi -->
+
+                            <td class="leave-time">
+
+                              {{ formatDateTime(row.endTimeUtc) }}
+
+                            </td>
+
+                            <!-- Ly do nghi -->
+
+                            <td class="leave-reason">
+
+                              {{ row.reason || '—' }}
+
+                            </td>
+
+                            <!-- Trang thai phe duyet -->
+
+                            <td>
+
+                              <div class="leave-status">
+
+                                <span
+                                  class="status-badge"
+                                  [ngClass]="leaveStatusClass(row.status)">
+
+                                  {{ leaveStatusText(row.status) }}
+
+                                </span>
+
+                                @if (
+                                  row.status === 'Rejected' &&
+                                  row.rejectionReason
+                                ) {
+
+                                  <small class="rejection-reason">
+
+                                    Lý do từ chối:
+                                    {{ row.rejectionReason }}
+
+                                  </small>
+
+                                }
+
+                              </div>
+
+                            </td>
+
+                          </tr>
+
+                        } @empty {
+
+                          <tr>
+
+                            <td colspan="6" class="empty-table">
+
+                              Không có đơn nghỉ phép
+                              trong khoảng thời gian đã chọn.
+
+                            </td>
+
+                          </tr>
+
+                        }
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
+
+              }
+
+              <!-- ============================ -->
+              <!-- 17. PHAN TRANG -->
+              <!-- ============================ -->
+
+              @if (detailTotalCount > 0) {
+
+                <div class="detail-pagination">
+
+                  <div class="pagination-info">
+
+                    Tổng cộng
+
+                    <strong>
+                      {{ detailTotalCount }}
+                    </strong>
+
+                    bản ghi
+
+                  </div>
+
+                  <div class="pagination-actions">
+
+                    <button
+                      type="button"
+                      class="pagination-btn"
+                      [disabled]="
+                        detailPage <= 1 ||
+                        detailLoading ||
+                        detailFiltersChanged
+                      "
+                      (click)="changeDetailPage(detailPage - 1)">
+
+                      ‹ Trước
+
+                    </button>
+
+                    <span class="pagination-current">
+
+                      Trang {{ detailPage }}
+                      /
+                      {{ detailTotalPages }}
+
+                    </span>
+
+                    <button
+                      type="button"
+                      class="pagination-btn"
+                      [disabled]="
+                        !detailHasMore ||
+                        detailLoading ||
+                        detailFiltersChanged
+                      "
+                      (click)="changeDetailPage(detailPage + 1)">
+
+                      Sau ›
+
+                    </button>
+
+                  </div>
+
+                </div>
+
+              }
+
+            }
+
+          }
+
+        </div>
+
+        <!-- ================================== -->
+        <!-- 18. CHAN POPUP -->
+        <!-- ================================== -->
+
+        <div class="modal-footer">
+
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="closeReport()">
+
+            Đóng
+
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="filtersChanged"
+            (click)="exportReport()">
+
+            Xuất báo cáo tổng hợp
+
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  }
+
+</div>

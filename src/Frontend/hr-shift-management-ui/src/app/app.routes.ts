@@ -232,6 +232,22 @@ export const routes: Routes = [
             .then(m => m.ManagerLeaveRequests)
       },
 
+      // US 5.3 - Theo dõi hiệu suất nhân viên
+      {
+        path: 'performance',
+        loadComponent: () =>
+          import('./features/manager/performance/manager-performance')
+            .then(m => m.ManagerPerformance)
+      },
+
+      // US 6.1 - Xem báo cáo nhân sự
+      {
+        path: 'reports',
+        loadComponent: () =>
+          import('./features/manager/reports/hr-report')
+            .then(m => m.HrReport)
+      },
+
       {
         path: 'internal-posts',
         loadComponent: () =>

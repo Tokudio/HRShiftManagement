@@ -7,11 +7,15 @@ namespace HRShiftManagement.Application.Interfaces;
 public interface IManagerLeaveRequestService
 {
     // 1. Lay tat ca don nghi phep
-    // Pending, Approved, Rejected
+    // US 4.2 - Duyet don nghi phep
+    // US 6.3 - Bao cao cham cong va nghi phep
     Task<ManagerLeaveRequestPage> GetAllAsync(
         int page,
         int pageSize,
-        CancellationToken ct);
+        CancellationToken ct,
+        Guid? employeeId = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null);
 
     // 2. Lay don dang cho duyet
     Task<ManagerLeaveRequestPage> GetPendingAsync(

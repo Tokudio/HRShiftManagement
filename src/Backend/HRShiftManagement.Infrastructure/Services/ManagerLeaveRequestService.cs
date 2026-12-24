@@ -16,30 +16,106 @@ public sealed class ManagerLeaveRequestService(
     : IManagerLeaveRequestService
 {
     // ==========================================
-    // 1. LAY TAT CA DON NGHI PHEP
+    // 1. LAY DANH SACH DON NGHI PHEP
+    // US 4.2 - Duyet don nghi phep
+    // US 6.3 - Bao cao cham cong va nghi phep
     // ==========================================
 
     public async Task<ManagerLeaveRequestPage> GetAllAsync(
         int page,
         int pageSize,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? employeeId = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null)
     {
-        if (page < 1 || pageSize is < 1 or > 100)
+        // Kiem tra phan trang
+        if (page < 1 || page > 1000000 ||
+            pageSize < 1 || pageSize > 100)
         {
             throw new ArgumentException(
-                "Thong so phan trang khong hop le.");
+                "Thông số phân trang không hợp lệ.");
         }
 
-        // Lay tat ca don, khong chi Pending.
+        // Kiem tra khoang thoi gian
+        if (fromDate.HasValue &&
+            toDate.HasValue &&
+            fromDate.Value > toDate.Value)
+        {
+            throw new ArgumentException(
+                "Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+        }
+
+        // Kiem tra gioi han ngay
+        if (fromDate == DateOnly.MinValue ||
+            toDate == DateOnly.MaxValue)
+        {
+            throw new ArgumentException(
+                "Khoảng thời gian không hợp lệ.");
+        }
+
+        // Dong bo gioi han voi bao cao cham cong
+        if (fromDate.HasValue &&
+            toDate.HasValue &&
+            toDate.Value.DayNumber -
+            fromDate.Value.DayNumber > 365)
+        {
+            throw new ArgumentException(
+                "Vui lòng chọn khoảng thời gian tối đa 366 ngày.");
+        }
+
+        // Lay tat ca don nghi phep
         var query = db.LeaveRequests
             .AsNoTracking();
 
+        // ======================================
+        // LOC THEO NHAN VIEN
+        // ======================================
+
+        if (employeeId.HasValue)
+        {
+            query = query.Where(r =>
+                r.UserId == employeeId.Value);
+        }
+
+        // ======================================
+        // LOC THEO NGAY BAT DAU
+        // ======================================
+
+        if (fromDate.HasValue)
+        {
+            var startUtc = ShiftScheduleTime.GetUtc(
+                fromDate.Value,
+                TimeOnly.MinValue);
+
+            query = query.Where(r =>
+                r.EndTimeUtc > startUtc);
+        }
+
+        // ======================================
+        // LOC THEO NGAY KET THUC
+        // ======================================
+
+        if (toDate.HasValue)
+        {
+            var endUtc = ShiftScheduleTime.GetUtc(
+                toDate.Value.AddDays(1),
+                TimeOnly.MinValue);
+
+            query = query.Where(r =>
+                r.StartTimeUtc < endUtc);
+        }
+
+        // ======================================
+        // DEM TONG SO DON SAU KHI LOC
+        // ======================================
+
         var totalCount = await query.CountAsync(ct);
 
-        // Thu tu:
-        // 0 = Pending: Cho duyet
-        // 1 = Approved: Da duyet
-        // 2 = Rejected: Da tu choi
+        // ======================================
+        // SAP XEP VA PHAN TRANG
+        // ======================================
+
         var requests = await query
             .Include(r => r.User)
             .OrderBy(r =>
@@ -51,10 +127,12 @@ public sealed class ManagerLeaveRequestService(
             .Take(pageSize)
             .ToListAsync(ct);
 
+        // Chuyen thanh DTO
         var items = requests
             .Select(ToItem)
             .ToList();
 
+        // Tra ve ket qua
         return new ManagerLeaveRequestPage(
             items,
             totalCount,
