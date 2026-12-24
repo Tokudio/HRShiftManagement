@@ -45,11 +45,17 @@ public static class InfrastructureServiceRegistration
 
         // US 3.3 - Manager theo doi du lieu cham cong
         services.AddScoped<IManagerAttendanceService, ManagerAttendanceService>();
-
+        // US 5.3 - Theo doi hieu suat nhan vien
+        services.AddScoped<IManagerPerformanceService, ManagerPerformanceService>();
+        // US 6.1 - Xem bao cao nhan su
+        services.AddScoped<IHrReportService, HrReportService>();
         services.AddScoped<ILeaveRequestService, LeaveRequestService>();
 
         // US 4.2 - Manager duyet hoac tu choi don nghi phep
         services.AddScoped<IManagerLeaveRequestService, ManagerLeaveRequestService>();
+
+        // US 6.4 - Bang tin noi bo
+        services.AddScoped<IInternalPostService, InternalPostService>();
 
         services.AddScoped<IShiftChangeRequestService, ShiftChangeRequestService>();
         services.AddScoped<IManagerShiftChangeRequestService, ManagerShiftChangeRequestService>();

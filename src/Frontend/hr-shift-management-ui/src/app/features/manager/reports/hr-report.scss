@@ -1,0 +1,1169 @@
+// US 6.1 - Bao cao nhan su
+// US 6.3 - Bao cao cham cong va nghi phep
+
+// ==========================================
+// 1. MAU SAC CHUNG
+// ==========================================
+
+$primary: #5146e5;
+$primary-hover: #4338ca;
+$background: #f5f7fb;
+$white: #ffffff;
+$text: #172b4d;
+$muted: #64748b;
+$border: #e5e9f0;
+$success: #059669;
+$danger: #dc2626;
+$warning: #d97706;
+
+// ==========================================
+// 2. GIAO DIEN CHUNG
+// ==========================================
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.hr-report-page {
+  font-family: var(--manager-font, Arial, sans-serif);
+  color: $text;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(100vh - 140px);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid $primary;
+  outline-offset: 2px;
+}
+
+// ==========================================
+// 3. TIEU DE TRANG
+// ==========================================
+
+.report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.header-content {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.breadcrumb {
+  color: $muted;
+  font-size: 12px;
+}
+
+.report-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: $text;
+}
+
+.page-description {
+  margin: 0 0 26px;
+  font-size: 14px;
+  color: $muted;
+  line-height: 1.6;
+}
+
+// ==========================================
+// 4. KHUNG BAO CAO CHINH
+// ==========================================
+
+.report-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.report-container {
+  width: 100%;
+  min-height: 550px;
+  padding: 26px;
+  background: $white;
+  border: 1px solid #edf0f5;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+// ==========================================
+// 5. BO LOC BAO CAO
+// ==========================================
+
+.report-filter {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.filter-group label {
+  color: $text;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.date-group {
+  flex: 0 1 340px;
+}
+
+.department-group {
+  flex: 0 1 240px;
+}
+
+.date-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid $border;
+  border-radius: 8px;
+  background: $white;
+}
+
+.date-range:focus-within {
+  border-color: $primary;
+  box-shadow: 0 0 0 3px rgba(81, 70, 229, 0.08);
+}
+
+.date-range input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #475569;
+  font-size: 13px;
+}
+
+.date-range input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.date-separator {
+  color: #94a3b8;
+}
+
+.filter-group select,
+.detail-date input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: 8px;
+  color: #475569;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.filter-group select:focus,
+.detail-date input:focus {
+  border-color: $primary;
+  box-shadow: 0 0 0 3px rgba(81, 70, 229, 0.08);
+}
+
+// ==========================================
+// 6. NUT CHUC NANG
+// ==========================================
+
+.filter-actions,
+.detail-filter-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: 0.2s;
+}
+
+.btn-primary {
+  background: $primary;
+  color: $white;
+  box-shadow: 0 2px 5px rgba(81, 70, 229, 0.15);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: $primary-hover;
+}
+
+.btn-export,
+.btn-secondary {
+  background: $white;
+  border-color: $border;
+  color: $text;
+}
+
+.btn-export:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled) {
+  background: #f5f3ff;
+  border-color: $primary;
+  color: $primary;
+}
+
+// ==========================================
+// 7. BON THE THONG KE
+// ==========================================
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 32px;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-height: 120px;
+  padding: 22px;
+  border: 1px solid $border;
+  border-radius: 14px;
+  background: $white;
+  transition: 0.2s;
+}
+
+.summary-card:hover {
+  border-color: #cbc7fa;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.summary-label {
+  color: $muted;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.summary-value {
+  color: #172033;
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+// ==========================================
+// 8. BANG BAO CAO
+// ==========================================
+
+.report-table-wrapper,
+.detail-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.report-table,
+.detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.report-table {
+  min-width: 610px;
+}
+
+.report-table th,
+.detail-table th {
+  padding: 16px;
+  background: #f8fafc;
+  color: $muted;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.report-table th:first-child {
+  width: 23%;
+  border-radius: 8px 0 0 8px;
+}
+
+.report-table th:nth-child(2) {
+  width: 53%;
+}
+
+.report-table th:last-child {
+  width: 24%;
+  border-radius: 0 8px 8px 0;
+}
+
+.report-table td,
+.detail-table td {
+  padding: 17px 16px;
+  border-bottom: 1px solid #edf0f4;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+.report-row {
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.report-row:hover,
+.detail-table tbody tr:hover {
+  background: #f8f9ff;
+}
+
+.report-name {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: $text;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.report-row:hover .report-name {
+  color: $primary;
+}
+
+.report-description {
+  line-height: 1.5;
+}
+
+// ==========================================
+// 9. TRANG THAI
+// ==========================================
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-ready,
+.status-success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.status-pending,
+.status-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.status-info {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.status-default {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.filter-notice {
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+// ==========================================
+// 10. LOADING VA KHONG CO DU LIEU
+// ==========================================
+
+.loading-container,
+.empty-state,
+.detail-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  gap: 16px;
+  text-align: center;
+}
+
+.loading-spinner,
+.spinner-small {
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.loading-spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid #e5e7eb;
+  border-top-color: $primary;
+}
+
+.spinner-small {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: $white;
+}
+
+.loading-container p,
+.empty-state p,
+.detail-loading p {
+  margin: 0;
+  color: $muted;
+  font-size: 14px;
+}
+
+.empty-state h3 {
+  margin: 0;
+  color: $text;
+  font-size: 18px;
+}
+
+.empty-icon {
+  font-size: 48px;
+  color: #94a3b8;
+}
+
+// ==========================================
+// 11. POPUP BAO CAO
+// ==========================================
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.report-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  background: $white;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.2);
+  overflow: hidden;
+  animation: modalShow 0.2s ease;
+}
+
+.report-modal-wide {
+  max-width: 1200px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 26px;
+  border-bottom: 1px solid $border;
+}
+
+.modal-header h2 {
+  margin: 0 0 6px;
+  color: $text;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.modal-header p {
+  margin: 0;
+  color: $muted;
+  font-size: 13px;
+}
+
+.modal-close,
+.toast-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: $muted;
+  font-size: 26px;
+}
+
+.modal-close:hover,
+.toast-close:hover {
+  background: #fef2f2;
+  color: $danger;
+}
+
+.modal-body {
+  padding: 24px 26px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 26px;
+  border-top: 1px solid $border;
+}
+
+// ==========================================
+// 12. CHI TIET NHAN SU
+// ==========================================
+
+.report-information {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  background: #f5f6ff;
+  border-radius: 8px;
+  color: $text;
+  font-size: 14px;
+}
+
+.report-information strong {
+  color: $primary;
+}
+
+.detail-section + .detail-section {
+  margin-top: 26px;
+}
+
+.detail-section h3,
+.detail-filter-section h3 {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  color: $text;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.detail-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 100px;
+  padding: 18px;
+  background: #f8fafc;
+  border: 1px solid $border;
+  border-radius: 10px;
+}
+
+.detail-card span {
+  font-size: 13px;
+  color: $muted;
+}
+
+.detail-card strong {
+  font-size: 23px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.detail-table {
+  min-width: 580px;
+}
+
+.detail-table th,
+.detail-table td {
+  padding: 14px;
+  font-size: 13px;
+}
+
+.text-success,
+.detail-table td.text-success {
+  color: $success;
+}
+
+.text-danger,
+.detail-table td.text-danger {
+  color: $danger;
+}
+
+.text-warning,
+.detail-table td.text-warning {
+  color: $warning;
+}
+
+.text-primary,
+.detail-table td.text-primary {
+  color: $primary;
+}
+
+// ==========================================
+// 13. THONG KE TONG HOP US 6.3
+// ==========================================
+
+.summary-details {
+  margin-bottom: 22px;
+  padding: 16px 18px;
+  background: #f8f9ff;
+  border: 1px solid #e4e7fa;
+  border-radius: 10px;
+}
+
+.summary-details summary {
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 600;
+  color: $primary;
+  cursor: pointer;
+}
+
+.summary-details summary:hover {
+  color: $primary-hover;
+}
+
+.summary-scope {
+  margin: 14px 0;
+  color: $muted;
+  font-size: 13px;
+}
+
+.summary-details .detail-card {
+  background: $white;
+}
+
+// ==========================================
+// 14. BO LOC CHAM CONG VA NGHI PHEP
+// ==========================================
+
+.detail-filter-section {
+  margin-bottom: 24px;
+}
+
+.detail-scope-note {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+}
+
+.detail-filter {
+  display: grid;
+  grid-template-columns:
+    minmax(180px, 1.5fr)
+    minmax(150px, 1fr)
+    minmax(150px, 1fr)
+    auto;
+  align-items: end;
+  gap: 16px;
+  padding: 18px;
+  background: #f8fafc;
+  border: 1px solid $border;
+  border-radius: 12px;
+}
+
+.detail-filter-actions .btn {
+  padding: 0 18px;
+}
+
+.detail-error {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+// ==========================================
+// 15. BANG CHI TIET CHAM CONG VA NGHI PHEP
+// ==========================================
+
+.detail-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.detail-section-header h3 {
+  margin: 0;
+}
+
+.record-count {
+  padding: 6px 12px;
+  background: #eef2ff;
+  color: $primary;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.report-modal-wide .detail-table-wrapper {
+  border: 1px solid $border;
+  border-radius: 12px;
+}
+
+.attendance-report-table {
+  min-width: 990px;
+}
+
+.leave-report-table {
+  min-width: 920px;
+}
+
+.report-modal-wide .detail-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.report-modal-wide .detail-table th:first-child,
+.report-modal-wide .detail-table td:first-child {
+  text-align: center;
+}
+
+.employee-name {
+  min-width: 145px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.date-cell {
+  white-space: nowrap;
+}
+
+.shift-information,
+.attendance-time,
+.leave-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.shift-information {
+  min-width: 110px;
+}
+
+.shift-information small {
+  color: $muted;
+  white-space: nowrap;
+}
+
+.attendance-time,
+.checkout-time,
+.leave-time {
+  min-width: 135px;
+  font-variant-numeric: tabular-nums;
+}
+
+.late-label {
+  padding: 3px 8px;
+  background: #fff7ed;
+  color: #c2410c;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.leave-reason {
+  min-width: 160px;
+  max-width: 280px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rejection-reason {
+  max-width: 220px;
+  color: $danger;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.report-modal-wide .status-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.detail-table td.empty-table {
+  padding: 45px 20px;
+  color: $muted;
+  text-align: center;
+}
+
+// ==========================================
+// 16. PHAN TRANG
+// ==========================================
+
+.detail-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.pagination-info {
+  color: $muted;
+  font-size: 13px;
+}
+
+.pagination-info strong {
+  color: $text;
+}
+
+.pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pagination-btn {
+  min-width: 82px;
+  height: 36px;
+  padding: 0 14px;
+  background: $white;
+  border: 1px solid $border;
+  border-radius: 8px;
+  color: $text;
+  font-size: 13px;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: #f5f3ff;
+  border-color: $primary;
+  color: $primary;
+}
+
+.pagination-current {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+// ==========================================
+// 17. THONG BAO POPUP
+// ==========================================
+
+.toast-notification {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px;
+  background: $white;
+  border-radius: 12px;
+  box-shadow: 0 10px 35px rgba(15, 23, 42, 0.16);
+  animation: toastShow 0.25s ease;
+}
+
+.toast-success {
+  border-left: 4px solid $success;
+}
+
+.toast-error {
+  border-left: 4px solid $danger;
+}
+
+.toast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.toast-success .toast-icon {
+  background: #ecfdf5;
+  color: $success;
+}
+
+.toast-error .toast-icon {
+  background: #fef2f2;
+  color: $danger;
+}
+
+.toast-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 5px;
+}
+
+.toast-content strong {
+  font-size: 14px;
+}
+
+.toast-content span {
+  font-size: 13px;
+  color: $muted;
+  line-height: 1.5;
+}
+
+// ==========================================
+// 18. ANIMATION
+// ==========================================
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes modalShow {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastShow {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+// ==========================================
+// 19. RESPONSIVE
+// ==========================================
+
+@media (max-width: 1100px) {
+
+  .summary-grid,
+  .detail-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .department-group {
+    flex: 1 1 180px;
+  }
+}
+
+@media (max-width: 768px) {
+
+  .report-container {
+    padding: 18px;
+    min-height: auto;
+  }
+
+  .report-header h1 {
+    font-size: 21px;
+  }
+
+  .report-filter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-group {
+    width: 100%;
+    flex: none;
+  }
+
+  .filter-actions,
+  .detail-filter-actions {
+    width: 100%;
+  }
+
+  .filter-actions .btn,
+  .detail-filter-actions .btn {
+    flex: 1;
+  }
+
+  .summary-grid {
+    gap: 12px;
+  }
+
+  .summary-card {
+    padding: 16px;
+    min-height: 100px;
+  }
+
+  .summary-value {
+    font-size: 25px;
+  }
+
+  .detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-filter {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+
+  .modal-overlay {
+    padding: 12px;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 16px;
+  }
+
+  .modal-header h2 {
+    font-size: 18px;
+  }
+
+  .detail-pagination {
+    flex-direction: column;
+  }
+
+  .toast-notification {
+    top: 16px;
+    right: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+
+  .report-container {
+    padding: 12px;
+  }
+
+  .date-range {
+    padding: 0 6px;
+    gap: 3px;
+  }
+
+  .date-range input {
+    font-size: 12px;
+  }
+
+  .summary-card {
+    padding: 12px;
+  }
+
+  .summary-value {
+    font-size: 22px;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-footer .btn {
+    width: 100%;
+  }
+
+  .pagination-actions {
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation: none;
+    transition: none;
+  }
+}

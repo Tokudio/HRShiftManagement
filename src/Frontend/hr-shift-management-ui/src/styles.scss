@@ -1,2 +1,131 @@
+
 @use 'employee-workspace';
 @use 'workspace-shell';
+
+/* ============================================
+   MANAGER TYPOGRAPHY
+   Chuan: Trang Phan nhan vien vao ca
+   ============================================ */
+
+.workmate-layout.workspace-shell {
+  --manager-font: Arial, 'Segoe UI', system-ui, sans-serif;
+  --manager-heading-color: #172b4d;
+  --manager-muted-color: #64748b;
+
+  font-family: var(--manager-font);
+  color: var(--manager-heading-color);
+
+  /* Font chung cho cac trang */
+  .workspace-content :is(
+    .schedule-page,
+    .page,
+    .attendance-manager,
+    .manager-leave-page
+  ) {
+    font-family: var(--manager-font);
+    min-width: 0;
+    line-height: 1.5;
+  }
+
+  /* Tieu de chinh cua trang */
+  .workspace-content .manager-page-heading {
+    margin-bottom: 24px;
+  }
+
+  .workspace-content .manager-page-heading h1 {
+    margin: 0 0 8px;
+    color: var(--manager-heading-color);
+    font-family: var(--manager-font);
+    font-size: clamp(1.625rem, 2.6vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  /* Mo ta ben duoi tieu de */
+  .workspace-content .manager-page-heading p {
+    margin: 0;
+    color: var(--manager-muted-color);
+    font-family: var(--manager-font);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.55;
+  }
+
+  /* Trang Quan ly ca co nut ben canh */
+  .workspace-content .page
+  .title-row .manager-page-heading {
+    margin-bottom: 0;
+  }
+
+  /* Tieu de khu vuc */
+  .workspace-content :is(
+    .card-header h2,
+    .form-card > h2,
+    .attendance-panel .panel-title,
+    .leave-panel .panel-title
+  ) {
+    font-family: var(--manager-font);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--manager-heading-color);
+  }
+
+  /* Tieu de cot trong bang */
+  .workspace-content :is(
+    .table-wrap table,
+    .attendance-table,
+    .leave-table
+  ) th {
+    font-family: var(--manager-font);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #42516a;
+  }
+
+  /* Noi dung bang */
+  .workspace-content :is(
+    .table-wrap table,
+    .attendance-table,
+    .leave-table
+  ) td {
+    font-family: var(--manager-font);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  /* Font bo loc va nut bam */
+  .workspace-content :is(
+    .filter-field label,
+    .filter-group label,
+    .filter-field select,
+    .filter-group select,
+    .filter-field input,
+    .btn-filter,
+    .btn-export,
+    .title-row button,
+    .row-actions button
+  ) {
+    font-family: var(--manager-font);
+    font-size: 0.875rem;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--manager-font);
+  }
+}
+
+/* Responsive cho man hinh nho */
+@media (max-width: 600px) {
+  .workmate-layout.workspace-shell
+  .workspace-content
+  .manager-page-heading h1 {
+    font-size: 1.625rem;
+  }
+}

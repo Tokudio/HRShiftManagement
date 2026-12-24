@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HRShiftManagement.API.Controllers;
 
 // US 4.2 - Manager duyet hoac tu choi don nghi phep
+// US 6.3 - Xem bao cao cham cong va nghi phep
 
 [ApiController]
 [Route("api/manager/leave-requests")]
@@ -22,15 +23,17 @@ public sealed class ManagerLeaveRequestsController(
     IManagerLeaveRequestService service) : ControllerBase
 {
     // ==========================================
-    // 1. LAY TAT CA DON NGHI PHEP
+    // 1. LAY DANH SACH DON NGHI PHEP
+    // US 4.2 VA US 6.3
     // ==========================================
 
     // GET /api/manager/leave-requests
-    //
-    // Hien thi:
-    // Pending  - Cho duyet (tren cung)
-    // Approved - Da duyet (phia duoi)
-    // Rejected - Da tu choi (cuoi cung)
+
+    // Ho tro:
+    // Loc theo nhan vien
+    // Loc theo ngay bat dau va ket thuc
+    // Phan trang
+    // Lay tat ca trang thai don nghi phep
 
     [HttpGet]
     [ProducesResponseType<ManagerLeaveRequestPage>(
@@ -39,14 +42,20 @@ public sealed class ManagerLeaveRequestsController(
     public async Task<IActionResult> GetAll(
         CancellationToken ct,
         [FromQuery, Range(1, 1000000)] int page = 1,
-        [FromQuery, Range(1, 100)] int pageSize = 20)
+        [FromQuery, Range(1, 100)] int pageSize = 20,
+        [FromQuery] Guid? employeeId = null,
+        [FromQuery] DateOnly? fromDate = null,
+        [FromQuery] DateOnly? toDate = null)
     {
         try
         {
             var result = await service.GetAllAsync(
                 page,
                 pageSize,
-                ct);
+                ct,
+                employeeId,
+                fromDate,
+                toDate);
 
             return Ok(result);
         }

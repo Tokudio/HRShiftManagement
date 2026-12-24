@@ -95,6 +95,16 @@ export class WorkspaceLayout {
       path: '/manager/leave-requests'
     },
     {
+      label: 'Hiệu suất nhân viên',
+      icon: '📊',
+      path: '/manager/performance'
+    },
+    {
+      label: 'Bảng tin nội bộ',
+      icon: '▤',
+      path: '/manager/internal-posts'
+    },
+    {
       label: 'Quản lý tiền lương',
       icon: '▥',
       path: '/manager/payroll'
@@ -111,7 +121,8 @@ export class WorkspaceLayout {
     },
     {
       label: 'Báo cáo',
-      icon: '▤'
+      icon: '▤',
+      path: '/manager/reports'
     }
   ];
 
@@ -147,15 +158,20 @@ export class WorkspaceLayout {
       path: '/employee/notifications'
     },
     {
-      label: 'Tin nhắn hỗ trợ',
-      icon: 'message',
-      path: '/employee/messages'
-    },
-    {
-      label: 'Thành tích & huy hiệu',
-      icon: 'overview',
-      path: '/employee/achievements',
-      relatedPath: '/employee/achievements/leaderboard'
+      label: 'Bảng tin nội bộ',
+      icon: 'bell',
+      path: '/employee/internal-posts'
+      },
+      {
+        label: 'Tin nhắn hỗ trợ',
+        icon: 'message',
+        path: '/employee/messages'
+      },
+      {
+        label: 'Thành tích & huy hiệu',
+        icon: 'overview',
+        path: '/employee/achievements',
+        relatedPath: '/employee/achievements/leaderboard'
     },
     {
       label: 'Đồng bộ lịch cá nhân',

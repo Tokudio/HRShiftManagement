@@ -28,6 +28,14 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+// US 6.4 - Tao thu muc luu hinh anh bai dang
+var webRootPath = Path.Combine(
+    builder.Environment.ContentRootPath,
+    "wwwroot"
+);
+
+Directory.CreateDirectory(webRootPath);
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -39,6 +47,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseCors("AngularFrontend");
 app.UseAuthentication();
 app.UseAuthorization();

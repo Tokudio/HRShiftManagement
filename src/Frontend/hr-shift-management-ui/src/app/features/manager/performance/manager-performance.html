@@ -1,0 +1,775 @@
+<!-- US 5.3 - Theo doi hieu suat nhan vien -->
+
+<section class="performance-page">
+
+  <!-- ======================================== -->
+  <!-- 1. TIEU DE TRANG -->
+  <!-- ======================================== -->
+
+  <header class="performance-header">
+
+    <div class="performance-breadcrumb">
+      Workspace / Theo dõi hiệu suất
+    </div>
+
+    <h1>Theo dõi hiệu suất</h1>
+
+  </header>
+
+  <p class="performance-description">
+    Lọc theo nhân viên / thời gian và theo dõi
+    xu hướng hiệu suất.
+  </p>
+
+  <!-- ======================================== -->
+  <!-- 2. KHUNG NOI DUNG CHINH -->
+  <!-- ======================================== -->
+
+  <div class="performance-container">
+
+    <!-- ====================================== -->
+    <!-- 3. BO LOC HIEU SUAT -->
+    <!-- ====================================== -->
+
+    <form
+      class="performance-filter"
+      (ngSubmit)="applyFilters()">
+
+      <!-- Nhan vien -->
+
+      <div class="performance-field employee-field">
+
+        <label for="employeeId">
+          Nhân viên
+        </label>
+
+        <select
+          id="employeeId"
+          name="employeeId"
+          [(ngModel)]="employeeId"
+          [disabled]="loading || chartLoading">
+
+          <option value="">
+            Tất cả nhân viên
+          </option>
+
+          @for (employee of employees; track employee.id) {
+
+            <option [value]="employee.id">
+              {{ employee.fullName }}
+            </option>
+
+          }
+
+        </select>
+
+      </div>
+
+      <!-- Khoang thoi gian -->
+
+      <div class="performance-field date-field">
+
+        <label for="fromDate">
+          Khoảng thời gian
+        </label>
+
+        <div class="performance-date-range">
+
+          <input
+            type="date"
+            id="fromDate"
+            name="fromDate"
+            aria-label="Từ ngày"
+            [(ngModel)]="fromDate"
+            [disabled]="loading || chartLoading"
+            required>
+
+          <span class="date-divider">
+            –
+          </span>
+
+          <input
+            type="date"
+            id="toDate"
+            name="toDate"
+            aria-label="Đến ngày"
+            [(ngModel)]="toDate"
+            [disabled]="loading || chartLoading"
+            required>
+
+        </div>
+
+      </div>
+
+      <!-- Nut ap dung -->
+
+      <div class="performance-actions">
+
+        <button
+          type="submit"
+          class="btn-apply"
+          [disabled]="loading || chartLoading">
+
+          @if (loading || chartLoading) {
+
+            <span class="button-spinner"></span>
+            Đang tải...
+
+          } @else {
+
+            Áp dụng
+
+          }
+
+        </button>
+
+      </div>
+
+    </form>
+
+    <!-- ====================================== -->
+    <!-- 4. THONG BAO LOI -->
+    <!-- ====================================== -->
+
+    @if (employeeError) {
+
+      <div class="notice warning" role="alert">
+        {{ employeeError }}
+      </div>
+
+    }
+
+    @if (errorMessage) {
+
+      <div class="notice error" role="alert">
+        {{ errorMessage }}
+      </div>
+
+    }
+
+    @if (chartError) {
+
+      <div class="notice error" role="alert">
+        {{ chartError }}
+      </div>
+
+    }
+
+    <!-- ====================================== -->
+    <!-- 5. DANG TAI DU LIEU -->
+    <!-- ====================================== -->
+
+    @if (chartLoading) {
+
+      <div class="performance-loading" role="status">
+
+        <div class="performance-spinner"></div>
+
+        <p>Đang tải dữ liệu hiệu suất...</p>
+
+      </div>
+
+    }
+
+    <!-- ====================================== -->
+    <!-- 6. BON THE THONG KE -->
+    <!-- ====================================== -->
+
+    @if (!chartLoading && !chartError && chartData.length > 0) {
+
+      <div class="performance-stats">
+
+        <!-- Ty le dung gio -->
+
+        <article class="stat-card">
+
+          <div class="stat-label">
+            Tỷ lệ đúng giờ
+          </div>
+
+          <div class="stat-value">
+
+            @if (onTimeRate !== null) {
+
+              {{ onTimeRate | number:'1.0-1' }}%
+
+            } @else {
+
+              —
+
+            }
+
+          </div>
+
+        </article>
+
+        <!-- Gio lam trung binh -->
+
+        <article class="stat-card">
+
+          <div class="stat-label">
+            Giờ làm TB / ngày
+          </div>
+
+          <div class="stat-value">
+
+            @if (averageHours !== null) {
+
+              {{ averageHours | number:'1.0-1' }}h
+
+            } @else {
+
+              —
+
+            }
+
+          </div>
+
+        </article>
+
+        <!-- Lan di muon -->
+
+        <article class="stat-card">
+
+          <div class="stat-label">
+            Lần đi muộn
+          </div>
+
+          <div class="stat-value">
+            {{ lateCount }}
+          </div>
+
+        </article>
+
+        <!-- Ty le hoan thanh ca -->
+
+        <article class="stat-card">
+
+          <div class="stat-label">
+            Hoàn thành ca làm việc
+          </div>
+
+          <div class="stat-value">
+
+            @if (completionRate !== null) {
+
+              {{ completionRate | number:'1.0-1' }}%
+
+            } @else {
+
+              —
+
+            }
+
+          </div>
+
+        </article>
+
+      </div>
+
+      <!-- ==================================== -->
+      <!-- 7. BIEU DO VA CHI SO THEO DOI -->
+      <!-- ==================================== -->
+
+      <div class="performance-overview">
+
+        <!-- Bieu do ben trai -->
+
+        <section class="trend-panel">
+
+          <div class="trend-header">
+
+            <h2>
+              Xu hướng hiệu suất theo thời gian
+            </h2>
+
+            <span class="trend-subtitle">
+              Giờ làm việc trung bình theo ngày
+            </span>
+
+          </div>
+
+          @if (averageHours !== null) {
+
+            <div class="trend-scroll">
+
+              <div
+                class="trend-chart"
+                [style.min-width.px]="chartData.length * 52">
+
+                @for (item of chartData; track item.date) {
+
+                  <div class="trend-column">
+
+                    <div class="trend-bar-area">
+
+                      <div
+                        class="trend-bar"
+                        tabindex="0"
+                        role="img"
+                        [style.height.%]="item.height"
+                        [attr.aria-label]="
+                          formatDate(item.date)
+                          + ': '
+                          + item.hours
+                          + ' giờ'
+                        ">
+
+                        <div class="trend-tooltip">
+
+                          <strong>
+                            {{ formatDate(item.date) }}
+                          </strong>
+
+                          <span>
+                            {{ item.hours | number:'1.0-1' }}
+                            giờ
+                          </span>
+
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                    <span class="trend-date">
+                      {{ item.label }}
+                    </span>
+
+                  </div>
+
+                }
+
+              </div>
+
+            </div>
+
+          } @else {
+
+            <div class="trend-empty">
+
+              <p>
+                Chưa có dữ liệu giờ làm việc
+                trong khoảng thời gian này.
+              </p>
+
+            </div>
+
+          }
+
+        </section>
+
+        <!-- Chi so ben phai -->
+
+        <aside class="indicator-panel">
+
+          <h2>Chỉ số cần theo dõi</h2>
+
+          <ul class="indicator-list">
+
+            <li>
+              Thời gian làm việc
+            </li>
+
+            <li>
+              Tỷ lệ đi muộn / vắng mặt
+            </li>
+
+            <li>
+              Kết quả hoàn thành ca
+            </li>
+
+            <li>
+              So sánh giữa các kỳ
+            </li>
+
+          </ul>
+
+        </aside>
+
+      </div>
+
+    }
+
+    <!-- ====================================== -->
+    <!-- 8. CHI TIET HIEU SUAT NHAN VIEN -->
+    <!-- ====================================== -->
+
+    <details class="performance-details">
+
+      <summary>
+        Xem chi tiết và so sánh hiệu suất nhân viên
+      </summary>
+
+      @if (loading) {
+
+        <p class="panel empty" role="status">
+          Đang tải báo cáo hiệu suất...
+        </p>
+
+      }
+
+  <!-- NOI DUNG BAO CAO -->
+  @if (report; as data) {
+
+    @if (data.items.length === 0) {
+
+      <p class="panel empty" role="status">
+        Không tìm thấy nhân viên phù hợp với bộ lọc.
+      </p>
+
+    } @else {
+
+      <!-- ===================================== -->
+      <!-- BIEU DO SO SANH HIEU SUAT             -->
+      <!-- ===================================== -->
+
+      <section
+        #comparison
+        id="comparison"
+        class="panel comparison"
+        tabindex="-1"
+        aria-labelledby="comparison-title">
+
+        @if (selectedRow; as row) {
+
+          @let cur = row.current;
+          @let prev = row.previous;
+
+          <!-- THONG TIN NHAN VIEN -->
+          <div class="card-header">
+
+            <h2 id="comparison-title">
+              {{ row.employeeName }}
+            </h2>
+
+            <span class="employee-code">
+              {{ row.employeeCode }}
+            </span>
+
+          </div>
+
+          <!-- KHOANG THOI GIAN SO SANH -->
+          <div class="periods">
+
+            <span class="current">
+              Kỳ này ·
+              {{ formatDate(data.fromDate) }}
+              –
+              {{ formatDate(data.toDate) }}
+            </span>
+
+            <span class="previous">
+              Kỳ trước ·
+              {{ formatDate(data.previousFromDate) }}
+              –
+              {{ formatDate(data.previousToDate) }}
+            </span>
+
+          </div>
+
+          <!-- CAC CHI SO HIEU SUAT -->
+          @let metrics = [
+            {
+              label: 'Thời gian làm việc',
+              value: cur.totalWorkingMinutes,
+              old: prev?.totalWorkingMinutes,
+              delta: row.workingMinutesChange,
+              time: true
+            },
+            {
+              label: 'Ca hoàn thành',
+              value: cur.completedShifts,
+              old: prev?.completedShifts,
+              delta: row.completedShiftsChange,
+              time: false
+            },
+            {
+              label: 'Số lần đi trễ',
+              value: cur.lateCheckIns,
+              old: prev?.lateCheckIns,
+              delta: row.lateCheckInsChange,
+              time: false
+            },
+            {
+              label: 'Điểm thành tích',
+              value: cur.awardedPoints,
+              old: prev?.awardedPoints,
+              delta: row.awardedPointsChange,
+              time: false
+            }
+          ];
+
+          <!-- HIEN THI 4 THE THONG KE -->
+          <div class="metrics-grid">
+
+            @for (metric of metrics; track metric.label) {
+
+              <article class="metric">
+
+                <h3>{{ metric.label }}</h3>
+
+                <!-- GIA TRI HIEN TAI -->
+                <strong>
+                  {{
+                    metric.time
+                      ? formatMinutes(metric.value)
+                      : metric.value
+                  }}
+                </strong>
+
+                @if (metric.old != null) {
+
+                  <!-- BIEU DO THANH NGANG -->
+                  <div class="bars" aria-hidden="true">
+
+                    <!-- KY HIEN TAI -->
+                    <div class="track">
+                      <span
+                        class="bar current"
+                        [style.width.%]="
+                          barWidth(metric.value, metric.old)">
+                      </span>
+                    </div>
+
+                    <!-- KY TRUOC -->
+                    <div class="track">
+                      <span
+                        class="bar previous"
+                        [style.width.%]="
+                          barWidth(metric.old, metric.value)">
+                      </span>
+                    </div>
+
+                  </div>
+
+                  <!-- GIA TRI KY TRUOC -->
+                  <small>
+                    Kỳ trước ·
+                    {{
+                      metric.time
+                        ? formatMinutes(metric.old)
+                        : metric.old
+                    }}
+                  </small>
+
+                  <!-- MUC TANG GIAM -->
+                  <span class="change">
+                    {{
+                      formatChange(
+                        metric.delta,
+                        metric.time
+                      )
+                    }}
+                  </span>
+
+                }
+
+              </article>
+
+            }
+
+          </div>
+
+          <!-- CHUA CO DU LIEU KY TRUOC -->
+          @if (!prev) {
+            <p class="hint">
+              Chưa có dữ liệu kỳ trước để so sánh.
+            </p>
+          }
+
+        }
+
+      </section>
+
+      <!-- ===================================== -->
+      <!-- BANG HIEU SUAT NHAN VIEN              -->
+      <!-- ===================================== -->
+
+      <section class="panel results">
+
+        <div class="card-header">
+
+          <h2>Hiệu suất từng nhân viên</h2>
+
+          <span>
+            {{ data.totalCount }} nhân viên
+          </span>
+
+        </div>
+
+        <p class="hint">
+          Chọn tên nhân viên để xem biểu đồ so sánh.
+        </p>
+
+        <div
+          class="table-wrap"
+          role="region"
+          tabindex="0"
+          aria-label="Bảng hiệu suất nhân viên">
+
+          <table class="performance-table">
+
+            <thead>
+              <tr>
+                <th scope="col">Nhân viên</th>
+                <th scope="col">Ca được giao</th>
+                <th scope="col">Ca hoàn thành</th>
+                <th scope="col">Giờ làm</th>
+                <th scope="col">Đi trễ</th>
+                <th scope="col">Thiếu check-in</th>
+                <th scope="col">Thiếu check-out</th>
+                <th scope="col">Huy hiệu</th>
+                <th scope="col">Điểm</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              @for (
+                item of data.items;
+                track item.employeeId
+              ) {
+
+                @let active =
+                  selectedRow?.employeeId === item.employeeId;
+
+                @let stats = item.current;
+
+                <tr [class.selected]="active">
+
+                  <!-- TEN NHAN VIEN -->
+                  <th scope="row">
+
+                    <button
+                      type="button"
+                      class="employee-link"
+                      aria-controls="comparison"
+                      [attr.aria-pressed]="active"
+                      (click)="
+                        selectedRow = item;
+                        comparison.focus()
+                      ">
+
+                      {{ item.employeeName }}
+
+                      @if (item.employeeCode) {
+                        <small>
+                          {{ item.employeeCode }}
+                        </small>
+                      }
+
+                    </button>
+
+                  </th>
+
+                  <!-- TONG SO CA -->
+                  <td>
+                    {{ stats.assignedShifts }}
+                  </td>
+
+                  <!-- CA HOAN THANH -->
+                  <td>
+                    {{ stats.completedShifts }}
+                  </td>
+
+                  <!-- THOI GIAN LAM VIEC -->
+                  <td>
+                    {{
+                      formatMinutes(
+                        stats.totalWorkingMinutes
+                      )
+                    }}
+                  </td>
+
+                  <!-- DI TRE -->
+                  <td
+                    [class.issue]="
+                      stats.lateCheckIns > 0">
+
+                    {{ stats.lateCheckIns }}
+
+                  </td>
+
+                  <!-- THIEU CHECK-IN -->
+                  <td
+                    [class.issue]="
+                      stats.missingCheckIns > 0">
+
+                    {{ stats.missingCheckIns }}
+
+                  </td>
+
+                  <!-- THIEU CHECK-OUT -->
+                  <td
+                    [class.issue]="
+                      stats.missingCheckOuts > 0">
+
+                    {{ stats.missingCheckOuts }}
+
+                  </td>
+
+                  <!-- HUY HIEU -->
+                  <td>
+                    {{ stats.badgesEarned }}
+                  </td>
+
+                  <!-- DIEM THANH TICH -->
+                  <td>
+                    {{ stats.awardedPoints }}
+                  </td>
+
+                </tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+        <!-- PHAN TRANG -->
+        @if (totalPages > 1) {
+
+          <nav
+            class="pagination"
+            aria-label="Phân trang hiệu suất">
+
+            <button
+              type="button"
+              (click)="changePage(data.page - 1)"
+              [disabled]="data.page <= 1">
+
+              Trước
+
+            </button>
+
+            <span>
+              Trang {{ data.page }} / {{ totalPages }}
+            </span>
+
+            <button
+              type="button"
+              (click)="changePage(data.page + 1)"
+              [disabled]="!data.hasMore">
+
+              Sau
+
+            </button>
+
+          </nav>
+
+        }
+
+      </section>
+
+    }
+
+  }
+
+    </details>
+
+  </div>
+
+</section>

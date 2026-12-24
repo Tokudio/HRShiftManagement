@@ -1,4 +1,3 @@
-
 <div class="admin-layout workspace-shell">
 
   <!-- Sidebar -->
@@ -12,29 +11,53 @@
     <div class="sidebar-section">
       <span class="section-title">ADMIN WORKSPACE</span>
 
-      <nav class="sidebar-nav workspace-nav" aria-label="Điều hướng quản trị">
+      <nav
+        class="sidebar-nav workspace-nav"
+        aria-label="Điều hướng quản trị">
 
+        <!-- Tổng quan -->
         <a
           routerLink="/admin/dashboard"
-          routerLinkActive="active" ariaCurrentWhenActive="page"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: true }">
           <span class="nav-icon">▦</span>
           Tổng quan
         </a>
 
+        <!-- Tài khoản và phân quyền -->
         <a
           routerLink="/admin/users"
-          routerLinkActive="active" ariaCurrentWhenActive="page">
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page">
           <span class="nav-icon">♙</span>
           Tài khoản & phân quyền
         </a>
 
-        <a routerLink="/admin/badges" routerLinkActive="active" ariaCurrentWhenActive="page">
+
+        <!-- Bảng tin nội bộ - US 6.4 -->
+        <a
+          routerLink="/admin/internal-posts"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page">
+          <span class="nav-icon">▤</span>
+          Bảng tin nội bộ
+        </a>
+
+        <!-- Quản lý huy hiệu & thành tích -->
+        <a
+          routerLink="/admin/badges"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page">
           <span class="nav-icon" aria-hidden="true">✦</span>
           Quản lý huy hiệu &amp; thành tích
         </a>
 
-        <a routerLink="/admin/messages" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <!-- Tin nhắn hỗ trợ -->
+        <a
+          routerLink="/admin/messages"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page">
           <span class="nav-icon" aria-hidden="true">✉</span>
           Tin nhắn hỗ trợ
         </a>
@@ -42,6 +65,7 @@
       </nav>
     </div>
 
+    <!-- Thông tin Admin -->
     <div class="sidebar-footer">
       <div class="avatar">
         {{ adminName.charAt(0).toUpperCase() }}
@@ -55,11 +79,13 @@
 
   </aside>
 
-  <!-- Main content -->
+  <!-- Nội dung chính -->
   <div class="workspace-main">
 
     <header class="topbar workspace-header">
-      <span class="workspace-title">Không gian quản trị</span>
+      <span class="workspace-title">
+        Không gian quản trị
+      </span>
 
       <button
         class="workspace-logout"

@@ -215,7 +215,7 @@ export const routes: Routes = [
             .then(m => m.Schedule)
       },
 
-     
+
       // US 3.3 - Theo dõi dữ liệu chấm công
       {
         path: 'attendance',
@@ -230,6 +230,29 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/manager/leave-requests/manager-leave-requests')
             .then(m => m.ManagerLeaveRequests)
+      },
+
+      // US 5.3 - Theo dõi hiệu suất nhân viên
+      {
+        path: 'performance',
+        loadComponent: () =>
+          import('./features/manager/performance/manager-performance')
+            .then(m => m.ManagerPerformance)
+      },
+
+      // US 6.1 - Xem báo cáo nhân sự
+      {
+        path: 'reports',
+        loadComponent: () =>
+          import('./features/manager/reports/hr-report')
+            .then(m => m.HrReport)
+      },
+
+      {
+        path: 'internal-posts',
+        loadComponent: () =>
+          import('./features/internal-posts/internal-posts')
+            .then(m => m.InternalPosts)
       },
 
       {
@@ -341,6 +364,13 @@ export const routes: Routes = [
         path: 'shift-change-requests',
         loadComponent: () =>
           import('./features/shift-change-requests/shift-change-requests').then(m => m.ShiftChangeRequests)
+      },
+
+      {
+        path: 'internal-posts',
+        loadComponent: () =>
+          import('./features/internal-posts/internal-posts')
+            .then(m => m.InternalPosts)
       }
 
     ]
@@ -404,11 +434,17 @@ export const routes: Routes = [
       },
       {
         path: 'users',
-
         loadComponent: () =>
           import(
             './features/Admin/user/users'
           ).then(m => m.Users)
+      },
+
+      {
+        path: 'internal-posts',
+        loadComponent: () =>
+          import('./features/internal-posts/internal-posts')
+            .then(m => m.InternalPosts)
       }
 
     ]

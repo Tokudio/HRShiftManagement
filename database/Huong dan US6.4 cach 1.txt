@@ -1,0 +1,152 @@
+Bước 1 – Mở SQL Server Management Studio
+Nhấn New Query chạy:
+SELECT
+    DB_NAME() AS CurrentDatabase,
+    @@SERVERNAME AS CurrentServer;
+
+SELECT TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_NAME IN (
+    'Users',
+    'InternalPosts',
+    'InternalPostLikes'
+);
+
+
+
+
+
+
+
+
+Bước 2
+
+IF OBJECT_ID('dbo.InternalPosts', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.InternalPosts
+    (
+        Id UNIQUEIDENTIFIER NOT NULL
+            CONSTRAINT PK_InternalPosts PRIMARY KEY,
+
+        Title NVARCHAR(200) NOT NULL,
+
+        Content NVARCHAR(MAX) NOT NULL,
+
+        ImagePath NVARCHAR(500) NULL,
+
+        AuthorId UNIQUEIDENTIFIER NOT NULL,
+
+        CreatedAt DATETIME2 NOT NULL,
+
+        UpdatedAt DATETIME2 NULL,
+
+        CreatedBy NVARCHAR(MAX) NULL,
+
+        UpdatedBy NVARCHAR(MAX) NULL,
+
+        CONSTRAINT FK_InternalPosts_Users_AuthorId
+            FOREIGN KEY (AuthorId)
+            REFERENCES dbo.Users(Id)
+            ON DELETE NO ACTION
+    );
+
+    CREATE INDEX IX_InternalPosts_AuthorId
+    ON dbo.InternalPosts(AuthorId);
+
+    CREATE INDEX IX_InternalPosts_CreatedAt
+    ON dbo.InternalPosts(CreatedAt DESC);
+END;
+
+
+
+
+
+
+
+
+Bước 3
+
+IF OBJECT_ID('dbo.InternalPostLikes', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.InternalPostLikes
+    (
+        Id UNIQUEIDENTIFIER NOT NULL
+            CONSTRAINT PK_InternalPostLikes PRIMARY KEY,
+
+        PostId UNIQUEIDENTIFIER NOT NULL,
+
+        UserId UNIQUEIDENTIFIER NOT NULL,
+
+        CreatedAt DATETIME2 NOT NULL,
+
+        UpdatedAt DATETIME2 NULL,
+
+        CreatedBy NVARCHAR(MAX) NULL,
+
+        UpdatedBy NVARCHAR(MAX) NULL,
+
+        CONSTRAINT FK_InternalPostLikes_InternalPosts_PostId
+            FOREIGN KEY (PostId)
+            REFERENCES dbo.InternalPosts(Id)
+            ON DELETE CASCADE,
+
+        CONSTRAINT FK_InternalPostLikes_Users_UserId
+            FOREIGN KEY (UserId)
+            REFERENCES dbo.Users(Id)
+            ON DELETE NO ACTION
+    );
+
+    CREATE UNIQUE INDEX IX_InternalPostLikes_PostId_UserId
+    ON dbo.InternalPostLikes(PostId, UserId);
+
+    CREATE INDEX IX_InternalPostLikes_UserId
+    ON dbo.InternalPostLikes(UserId);
+END;
+
+
+
+
+
+
+
+Bước 4 – Kiểm tra hai bảng đã tạo
+
+-- Kiem tra danh sach bang
+SELECT TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_NAME IN (
+    'InternalPosts',
+    'InternalPostLikes'
+);
+
+-- Xem du lieu bai dang
+SELECT * FROM dbo.InternalPosts;
+
+-- Xem du lieu luot thich
+SELECT * FROM dbo.InternalPostLikes;
+
+-- Kiem tra quan he khoa ngoai
+SELECT
+    fk.name AS ForeignKeyName,
+    OBJECT_NAME(fk.parent_object_id) AS TableName,
+    OBJECT_NAME(fk.referenced_object_id) AS ReferencedTable
+FROM sys.foreign_keys fk
+WHERE fk.parent_object_id IN (
+    OBJECT_ID('dbo.InternalPosts'),
+    OBJECT_ID('dbo.InternalPostLikes')
+);
+
+
+
+Kiểm tra lịch sử Migration
+Trong SSMS, chạy:
+
+SELECT MigrationId
+FROM dbo.__EFMigrationsHistory
+WHERE MigrationId LIKE '%AddInternalNewsTables%';
+
+
+
+Kết quả				Ý nghĩa
+Có AddInternalNewsTables	Migration đã được ghi nhận.
+Không có kết quả		Nếu bạn tạo bảng thủ công thì EF Core có thể vẫn cho rằng Migration chưa chạy.

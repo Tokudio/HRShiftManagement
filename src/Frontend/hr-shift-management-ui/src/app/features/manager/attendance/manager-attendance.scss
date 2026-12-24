@@ -350,3 +350,83 @@
     align-items: flex-start;
   }
 }
+
+/* ============================================
+   DONG BO GIAO DIEN CHAM CONG
+   Chuan: Phan nhan vien vao ca
+   ============================================ */
+
+/* Bo cuc phan tieu de */
+.attendance-page-content {
+  margin-block-start: 0;
+}
+
+.attendance-page-header {
+  margin-bottom: 24px;
+
+  h1 {
+    margin: 0 0 8px;
+    font-family: inherit;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #172b4d;
+  }
+
+  .page-description {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.55;
+    color: #64748b;
+  }
+}
+
+/* Tieu de khu vuc */
+.attendance-panel .panel-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #172b4d;
+}
+
+/* Bo loc */
+.attendance-panel .filter-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.attendance-panel .filter-field select,
+.attendance-panel .filter-field input {
+  font-family: inherit;
+  font-size: 14px;
+}
+
+/* Nut loc va xuat bao cao */
+.attendance-panel .filter-buttons button {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Tieu de cot bang */
+.attendance-table th {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Noi dung bang */
+.attendance-table td {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .attendance-page-header h1 {
+    font-size: 26px;
+  }
+}
