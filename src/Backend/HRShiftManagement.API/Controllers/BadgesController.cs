@@ -11,7 +11,7 @@ namespace HRShiftManagement.API.Controllers;
 
 [ApiController]
 [Route("api/badges")]
-[Authorize(Roles = nameof(UserRole.Admin))]
+[Authorize(Roles = "Admin,Manager")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [AchievementErrors]
 public sealed class BadgesController(IAchievementService service) : ControllerBase

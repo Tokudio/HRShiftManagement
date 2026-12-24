@@ -21,7 +21,8 @@ public sealed class AchievementAuthorizationTests
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/badges")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await employee.PostAsJsonAsync($"/api/badges/{Guid.NewGuid()}/award",
             new { userId = app.Employee.Id })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/badges")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync("/api/badges")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/achievements/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/achievements/me")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/badges/{Guid.NewGuid()}/award",
             new { userId = app.Employee.Id, points = 1000 })).StatusCode);

@@ -31,6 +31,8 @@ internal static class ShiftChangeRequestConfiguration
         builder.Property(request => request.Reason).IsRequired().HasMaxLength(ShiftChangeRequest.ReasonMaxLength);
         builder.Property(request => request.Status).IsRequired().HasConversion<string>().HasMaxLength(16)
             .HasDefaultValue(ShiftChangeRequestStatus.Pending);
+        builder.Property(request => request.RejectionReason).HasMaxLength(ShiftChangeRequest.ReasonMaxLength);
+        builder.Property(request => request.ReviewedAtUtc).HasPrecision(7);
         builder.Property(request => request.CreatedBy).HasMaxLength(36);
         builder.Property(request => request.UpdatedBy).HasMaxLength(36);
 

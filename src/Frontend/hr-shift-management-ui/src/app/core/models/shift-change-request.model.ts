@@ -15,6 +15,9 @@ export interface ShiftChangeRequest {
   status: string;
   createdAt: string;
   updatedAt: string | null;
+  rejectionReason?: string | null;
+  reviewedAtUtc?: string | null;
+  reviewedByUserId?: string | null;
 }
 
 export interface ShiftChangeRequestPage {

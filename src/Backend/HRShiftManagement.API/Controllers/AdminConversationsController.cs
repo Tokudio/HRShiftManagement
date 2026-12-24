@@ -10,7 +10,7 @@ namespace HRShiftManagement.API.Controllers;
 
 [ApiController]
 [Route("api/admin/conversations")]
-[Authorize(Roles = nameof(UserRole.Admin))]
+[Authorize(Roles = "Admin,Manager")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]

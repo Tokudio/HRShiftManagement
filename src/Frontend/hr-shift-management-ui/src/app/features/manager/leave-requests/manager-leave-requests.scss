@@ -20,10 +20,33 @@
    ============================================ */
 
 .page-description {
-  margin: 0 0 28px;
+  margin: 0 0 16px;
   font-size: 13px;
   color: #8991a2;
   line-height: 1.6;
+}
+
+.request-tab-bar {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 1rem;
+}
+
+.tab-btn {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0.65rem 1.1rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+
+  &.active {
+    color: #2563eb;
+    border-bottom-color: #2563eb;
+  }
 }
 
 /* ============================================

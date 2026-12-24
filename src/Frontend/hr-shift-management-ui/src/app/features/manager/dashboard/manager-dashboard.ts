@@ -8,7 +8,7 @@ import {
 
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 
@@ -16,6 +16,8 @@ import {
   ShiftAssignmentService,
   ScheduleCell
 } from '../../../core/services/shift-assignment.service';
+import { ManagerLeaveRequestService } from '../../../core/services/manager-leave-request.service';
+import { ManagerShiftChangeRequestService } from '../../../core/services/manager-shift-change-request.service';
 
 interface EmployeeSummary {
   id: string;
@@ -34,12 +36,16 @@ export class ManagerDashboard implements OnInit {
 
   private http = inject(HttpClient);
   private scheduleService = inject(ShiftAssignmentService);
+  private leaveRequestService = inject(ManagerLeaveRequestService);
+  private shiftChangeService = inject(ManagerShiftChangeRequestService);
   private cdr = inject(ChangeDetectorRef);
 
   name = 'Quản lý';
 
   employees: EmployeeSummary[] = [];
   todayShifts: ScheduleCell[] = [];
+  pendingLeaveCount = 0;
+  pendingShiftChangeCount = 0;
 
   loading = true;
   errorMessage = '';
@@ -96,13 +102,23 @@ export class ManagerDashboard implements OnInit {
       schedule: this.scheduleService.getSchedule(
         today,
         today
-      )
+      ),
+
+      pendingLeaves: this.leaveRequestService
+        .getPending(1, 1)
+        .pipe(catchError(() => of({ totalCount: 0 }))),
+
+      pendingShiftChanges: this.shiftChangeService
+        .getRequests('Pending', null, 1, 1)
+        .pipe(catchError(() => of({ totalCount: 0 })))
     }).subscribe({
 
-      next: ({ employees, schedule }) => {
+      next: ({ employees, schedule, pendingLeaves, pendingShiftChanges }) => {
 
         this.employees = employees;
         this.todayShifts = schedule;
+        this.pendingLeaveCount = pendingLeaves.totalCount ?? 0;
+        this.pendingShiftChangeCount = pendingShiftChanges.totalCount ?? 0;
 
         this.loading = false;
         this.cdr.markForCheck();

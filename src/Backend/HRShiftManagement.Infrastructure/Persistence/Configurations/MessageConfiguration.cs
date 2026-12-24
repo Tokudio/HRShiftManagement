@@ -4,18 +4,24 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace HRShiftManagement.Infrastructure.Persistence.Configurations;
 
-public sealed class MessageConfiguration : IEntityTypeConfiguration<Message>
+public sealed class MessageConfiguration(bool isSqlServer) : IEntityTypeConfiguration<Message>
 {
+    public MessageConfiguration() : this(true) { }
+
     public void Configure(EntityTypeBuilder<Message> builder)
     {
         builder.ToTable("Messages", table =>
         {
             table.HasCheckConstraint(
                 "CK_Messages_Content_NotEmpty",
-                "LEN(LTRIM(RTRIM([Content]))) > 0");
+                isSqlServer
+                    ? "LEN(LTRIM(RTRIM([Content]))) > 0"
+                    : "LENGTH(TRIM([Content])) > 0");
             table.HasCheckConstraint(
                 "CK_Messages_Content_Length",
-                "LEN([Content]) <= 5000");
+                isSqlServer
+                    ? "LEN([Content]) <= 5000"
+                    : "LENGTH([Content]) <= 5000");
         });
 
         builder.HasKey(m => m.Id);

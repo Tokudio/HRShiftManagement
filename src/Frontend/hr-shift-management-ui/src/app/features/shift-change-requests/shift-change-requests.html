@@ -144,10 +144,15 @@
                       <time [attr.datetime]="item.scheduledEndUtc">đến {{ showTime(item.scheduledEndUtc) }}</time>
                     </td>
                     <td class="reason-text">{{ item.reason }}</td>
-                    <td><span class="status" [class.pending]="item.status === 'Pending'"
-                      [class.approved]="item.status === 'Approved'" [class.rejected]="item.status === 'Rejected'">
-                      {{ statusText(item.status) }}
-                    </span></td>
+                    <td>
+                      <span class="status" [class.pending]="item.status === 'Pending'"
+                        [class.approved]="item.status === 'Approved'" [class.rejected]="item.status === 'Rejected'">
+                        {{ statusText(item.status) }}
+                      </span>
+                      @if (item.status === 'Rejected' && item.rejectionReason) {
+                        <p class="muted removed-assignment">Lý do từ chối: {{ item.rejectionReason }}</p>
+                      }
+                    </td>
                   </tr>
                 }
               </tbody>

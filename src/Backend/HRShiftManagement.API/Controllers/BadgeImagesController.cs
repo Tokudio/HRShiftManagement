@@ -9,7 +9,7 @@ namespace HRShiftManagement.API.Controllers;
 
 [ApiController]
 [Route("api/badge-images")]
-[Authorize(Roles = nameof(UserRole.Admin))]
+[Authorize(Roles = "Admin,Manager")]
 [AchievementErrors]
 public sealed class BadgeImagesController(IBadgeImageStore images) : ControllerBase
 {
