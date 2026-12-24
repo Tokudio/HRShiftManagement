@@ -31,14 +31,13 @@ public sealed class PayrollItemConfiguration : IEntityTypeConfiguration<PayrollI
         builder.ToTable("PayrollItems", table =>
         {
             table.HasCheckConstraint("CK_PayrollItems_Totals", "[TotalWorkingMinutes] >= 0 AND CAST([TotalSalary] AS decimal(18,0)) >= 0 AND [AttendanceCount] >= 0");
-            table.HasCheckConstraint("CK_PayrollItems_Rate", """
-                ([SalaryRateId] IS NULL AND [HourlyRateSnapshot] IS NULL AND [EffectiveYearSnapshot] IS NULL
-                    AND [EffectiveMonthSnapshot] IS NULL AND [TotalWorkingMinutes] = 0 AND CAST([TotalSalary] AS decimal(18,0)) = 0)
-                OR
-                ([SalaryRateId] IS NOT NULL AND [HourlyRateSnapshot] IS NOT NULL AND CAST([HourlyRateSnapshot] AS decimal(18,2)) > 0
-                    AND [EffectiveYearSnapshot] IS NOT NULL AND [EffectiveYearSnapshot] BETWEEN 2000 AND 2100
-                    AND [EffectiveMonthSnapshot] IS NOT NULL AND [EffectiveMonthSnapshot] BETWEEN 1 AND 12)
-                """);
+            table.HasCheckConstraint("CK_PayrollItems_Rate",
+                "([SalaryRateId] IS NULL AND [HourlyRateSnapshot] IS NULL AND [EffectiveYearSnapshot] IS NULL\n"
+                + "    AND [EffectiveMonthSnapshot] IS NULL AND [TotalWorkingMinutes] = 0 AND CAST([TotalSalary] AS decimal(18,0)) = 0)\n"
+                + "OR\n"
+                + "([SalaryRateId] IS NOT NULL AND [HourlyRateSnapshot] IS NOT NULL AND CAST([HourlyRateSnapshot] AS decimal(18,2)) > 0\n"
+                + "    AND [EffectiveYearSnapshot] IS NOT NULL AND [EffectiveYearSnapshot] BETWEEN 2000 AND 2100\n"
+                + "    AND [EffectiveMonthSnapshot] IS NOT NULL AND [EffectiveMonthSnapshot] BETWEEN 1 AND 12)");
         });
         builder.HasIndex(p => new { p.PayrollId, p.UserId }).IsUnique();
         builder.Property(p => p.EmployeeCodeSnapshot).HasMaxLength(24);

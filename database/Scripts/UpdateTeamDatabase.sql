@@ -1,5 +1,5 @@
 -- SQL tổng hợp độc lập. Điền đúng instance/database và chạy toàn bộ file sau khi xác minh backup.
--- Hỗ trợ prefix #3 đến #13 của chuỗi 9.0.2. Nếu một bước lỗi, rollback cả đợt.
+-- Hỗ trợ prefix #3 đến #13 của chuỗi 9.0.2 (có hoặc chưa có 20261214014107_AddInternalNewsTables) để đồng bộ đủ 14 migration. Nếu một bước lỗi, rollback cả đợt.
 -- Các batch bên dưới lấy từ script từng migration, dùng chung transaction của script tổng hợp.
 DECLARE @ExpectedInstance sysname = NULL;
 DECLARE @ExpectedDatabase sysname = NULL;
@@ -41,6 +41,7 @@ BEGIN TRY
     IF OBJECT_ID(N'dbo.__EFMigrationsHistory',N'U') IS NULL
         THROW 51723,N'Thiếu migration history. Audit baseline trước.',1;
 
+    DECLARE @InternalNewsMigration nvarchar(150) = N'20261214014107_AddInternalNewsTables';
     DECLARE @TeamMigrations TABLE (Step int PRIMARY KEY, Id nvarchar(150) UNIQUE);
     INSERT INTO @TeamMigrations VALUES
         (1, N'20261102064120_InitialAuthentication'),
@@ -56,13 +57,22 @@ BEGIN TRY
         (11, N'20261215012725_AddEmployeeAchievements'),
         (12, N'20261221022409_AddEmployeeAdminMessaging'),
         (13, N'20261223143320_AddShiftChangeRequestReview');
-    DECLARE @Before int = (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory);
+    DECLARE @HasInternalNews bit = CASE WHEN EXISTS (
+        SELECT 1 FROM dbo.__EFMigrationsHistory
+        WHERE MigrationId = @InternalNewsMigration AND ProductVersion = N'9.0.2'
+    ) THEN 1 ELSE 0 END;
+    DECLARE @BeforeTotal int = (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory);
+    DECLARE @Before int = (
+        SELECT COUNT(*) FROM dbo.__EFMigrationsHistory
+        WHERE MigrationId <> @InternalNewsMigration
+    );
     IF @Before NOT BETWEEN 3 AND 13
        OR EXISTS (SELECT Id FROM @TeamMigrations WHERE Step<=@Before
                  EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h
-                   WHERE h.ProductVersion<>N'9.0.2' OR NOT EXISTS
-                       (SELECT 1 FROM @TeamMigrations e WHERE e.Step<=@Before AND e.Id=h.MigrationId))
+                   WHERE h.ProductVersion<>N'9.0.2'
+                      OR (h.MigrationId<>@InternalNewsMigration AND NOT EXISTS
+                          (SELECT 1 FROM @TeamMigrations e WHERE e.Step<=@Before AND e.Id=h.MigrationId)))
         THROW 51724,N'Migration history không phải prefix hỗ trợ. Dừng và audit.',1;
 
     DECLARE @TeamTables TABLE (Name sysname PRIMARY KEY, Introduced int);
@@ -89,6 +99,19 @@ BEGIN TRY
            OR (Introduced>@Before AND OBJECT_ID(N'dbo.'+Name) IS NOT NULL)
     )
         THROW 51725,N'Bảng hiện có không khớp migration history. Dừng để audit.',1;
+
+    IF @HasInternalNews = 1 AND (
+        OBJECT_ID(N'dbo.InternalPosts', N'U') IS NULL
+        OR OBJECT_ID(N'dbo.InternalPostLikes', N'U') IS NULL
+    )
+        THROW 51725,N'Lịch sử đã có AddInternalNewsTables nhưng thiếu bảng InternalPosts hoặc InternalPostLikes.',1;
+
+    -- Nếu DB đã có AddInternalNewsTables nhưng chưa chạy hết #4..#11, tạm tách dòng history trong transaction
+    -- để các batch kiểm tra prefix #4..#11 chạy an toàn, sau đó ghi nhận lại ở bước AddInternalNewsTables.
+    IF @HasInternalNews = 1 AND @Before < 11
+    BEGIN
+        DELETE FROM dbo.__EFMigrationsHistory WHERE MigrationId = @InternalNewsMigration;
+    END;
 
     IF @Before>=8 AND (
         SELECT COUNT(*) FROM sys.columns c WHERE c.object_id=OBJECT_ID(N'dbo.LeaveRequests',N'U')
@@ -2742,9 +2765,66 @@ END CATCH;';
             VALUES (N'20261223143320_AddShiftChangeRequestReview', N'9.0.2');
     END;
 
-    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>13
+    -- AddInternalNewsTables (20261214014107_AddInternalNewsTables - US 6.4 Bảng tin nội bộ)
+    IF OBJECT_ID(N'dbo.InternalPosts', N'U') IS NULL
+    BEGIN
+        CREATE TABLE [dbo].[InternalPosts] (
+            [Id] uniqueidentifier NOT NULL,
+            [Title] nvarchar(200) NOT NULL,
+            [Content] nvarchar(max) NOT NULL,
+            [ImagePath] nvarchar(500) NULL,
+            [AuthorId] uniqueidentifier NOT NULL,
+            [CreatedAt] datetime2 NOT NULL,
+            [UpdatedAt] datetime2 NULL,
+            [CreatedBy] nvarchar(36) NULL,
+            [UpdatedBy] nvarchar(36) NULL,
+            CONSTRAINT [PK_InternalPosts] PRIMARY KEY ([Id]),
+            CONSTRAINT [FK_InternalPosts_Users_AuthorId] FOREIGN KEY ([AuthorId]) REFERENCES [dbo].[Users] ([Id]) ON DELETE NO ACTION
+        );
+    END;
+
+    IF OBJECT_ID(N'dbo.InternalPostLikes', N'U') IS NULL
+    BEGIN
+        CREATE TABLE [dbo].[InternalPostLikes] (
+            [Id] uniqueidentifier NOT NULL,
+            [PostId] uniqueidentifier NOT NULL,
+            [UserId] uniqueidentifier NOT NULL,
+            [CreatedAt] datetime2 NOT NULL,
+            [UpdatedAt] datetime2 NULL,
+            [CreatedBy] nvarchar(36) NULL,
+            [UpdatedBy] nvarchar(max) NULL,
+            CONSTRAINT [PK_InternalPostLikes] PRIMARY KEY ([Id]),
+            CONSTRAINT [FK_InternalPostLikes_InternalPosts_PostId] FOREIGN KEY ([PostId]) REFERENCES [dbo].[InternalPosts] ([Id]) ON DELETE CASCADE,
+            CONSTRAINT [FK_InternalPostLikes_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [dbo].[Users] ([Id]) ON DELETE NO ACTION
+        );
+    END;
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.InternalPosts', N'U') AND name = N'IX_InternalPosts_AuthorId')
+        CREATE INDEX [IX_InternalPosts_AuthorId]
+            ON [dbo].[InternalPosts] ([AuthorId]);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.InternalPosts', N'U') AND name = N'IX_InternalPosts_CreatedAt_Id')
+        CREATE INDEX [IX_InternalPosts_CreatedAt_Id]
+            ON [dbo].[InternalPosts] ([CreatedAt] DESC, [Id] DESC);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.InternalPostLikes', N'U') AND name = N'IX_InternalPostLikes_PostId_UserId')
+        CREATE UNIQUE INDEX [IX_InternalPostLikes_PostId_UserId]
+            ON [dbo].[InternalPostLikes] ([PostId], [UserId]);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.InternalPostLikes', N'U') AND name = N'IX_InternalPostLikes_UserId')
+        CREATE INDEX [IX_InternalPostLikes_UserId]
+            ON [dbo].[InternalPostLikes] ([UserId]);
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId = @InternalNewsMigration)
+        INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
+        VALUES (@InternalNewsMigration, N'9.0.2');
+
+    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>14
        OR EXISTS (SELECT Id FROM @TeamMigrations EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
+       OR NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=@InternalNewsMigration AND ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM @TeamTables WHERE OBJECT_ID(N'dbo.'+Name,N'U') IS NULL)
+       OR OBJECT_ID(N'dbo.InternalPosts', N'U') IS NULL
+       OR OBJECT_ID(N'dbo.InternalPostLikes', N'U') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'RejectionReason') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedAtUtc') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedByUserId') IS NULL
@@ -2753,7 +2833,7 @@ END CATCH;';
         THROW 51729,N'Hậu kiểm migration history, schema hoặc constraint thất bại.',1;
 
     COMMIT TRANSACTION;
-    SELECT DB_NAME() AS DatabaseName, @Before AS MigrationsBefore, 13 AS MigrationsAfter;
+    SELECT DB_NAME() AS DatabaseName, @BeforeTotal AS MigrationsBefore, 14 AS MigrationsAfter;
 END TRY
 BEGIN CATCH
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
