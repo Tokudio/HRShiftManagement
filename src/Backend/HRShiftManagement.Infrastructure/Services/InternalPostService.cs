@@ -342,8 +342,16 @@ public sealed class InternalPostService(
                     ? authorName
                     : "Người dùng không tồn tại",
 
-                p.CreatedAt,
-                p.UpdatedAt,
+                // Chuan hoa thoi gian UTC khi tra ve Frontend
+                DateTime.SpecifyKind(
+                    p.CreatedAt,
+                    DateTimeKind.Utc),
+
+                p.UpdatedAt.HasValue
+                    ? DateTime.SpecifyKind(
+                        p.UpdatedAt.Value,
+                        DateTimeKind.Utc)
+                    : null,
 
                 likeCounts.TryGetValue(
                     p.Id, out var likeCount)

@@ -91,9 +91,9 @@
           <div class="author-details">
             <strong>{{ post.authorName }}</strong>
 
-            <span class="post-time">
-              {{ post.createdAt | date:'dd/MM/yyyy HH:mm' }}
-            </span>
+          <span class="post-time">
+            {{ post.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}
+          </span>
           </div>
         </div>
 
@@ -249,7 +249,7 @@
         <strong>{{ post.authorName }}</strong>
 
         <span>
-          {{ post.createdAt | date:'dd/MM/yyyy HH:mm' }}
+          {{ post.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}
         </span>
       </div>
 
