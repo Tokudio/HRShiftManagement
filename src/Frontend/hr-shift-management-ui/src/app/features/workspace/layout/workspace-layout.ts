@@ -172,11 +172,7 @@ export class WorkspaceLayout {
         icon: 'overview',
         path: '/employee/achievements',
         relatedPath: '/employee/achievements/leaderboard'
-    },
-    {
-      label: 'Đồng bộ lịch cá nhân',
-      icon: 'sync'
-    }
+      }
   ];
 
   // ============================================
