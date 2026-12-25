@@ -4,7 +4,7 @@ import { EMPTY, MonoTypeOperatorFunction, Subject, catchError, filter, fromEvent
 @Injectable({ providedIn: 'root' })
 export class PendingPayrollOperations {
   private identity = this.currentIdentity();
-  readonly payroll = new Set<number>();
+  readonly payroll = new Set<string>();
   readonly rates = new Set<string>();
 
   constructor() {

@@ -5,12 +5,13 @@ namespace HRShiftManagement.Application.DTOs.Payroll;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ConfirmPayrollRequest(
-    [Range(2000, 2100)] int Year,
-    [Range(1, 12)] int Month,
+    DateOnly FromDate,
+    DateOnly ToDate,
     [Required, RegularExpression("^[0-9A-Fa-f]{64}$")] string PreviewHash);
 
 public sealed record PayrollSummary(
-    Guid PayrollId, int Year, int Month, DateOnly PeriodStart, DateOnly PeriodEndExclusive,
+    Guid PayrollId, int Year, int Month, DateOnly FromDate, DateOnly ToDate,
+    DateOnly PeriodStart, DateOnly PeriodEndExclusive,
     int TotalEmployees, long TotalWorkingMinutes, decimal TotalAmount, string Currency,
     DateTimeOffset ConfirmedAtUtc, Guid ConfirmedByUserId, string PreviewHash, int CalculationVersion)
 {
@@ -27,6 +28,7 @@ public sealed record PayrollItemSnapshot(
     long TotalWorkingMinutes, decimal TotalSalary, int AttendanceCount, PayrollEvidence Evidence)
 {
     public decimal TotalWorkingHours => TotalWorkingMinutes / 60m;
+    public decimal TotalRoundedHours => Evidence.AttendanceDetails.Sum(d => d.RoundedHours);
 }
 
 public sealed record PayrollEvidence(

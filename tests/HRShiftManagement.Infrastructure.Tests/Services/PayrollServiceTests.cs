@@ -12,22 +12,28 @@ public sealed partial class PayrollServiceTests
 {
     private static readonly DateTime Now = new(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateOnly Day = new(2026, 12, 14);
+    private static readonly DateOnly DecStart = new(2026, 12, 1);
+    private static readonly DateOnly DecEnd = new(2026, 12, 31);
 
     [Fact]
-    public async Task RateCarriesForwardAndRoundingUsesTotalMinutes()
+    public async Task RateCarriesForwardAndRoundingUsesHalfHourFloor()
     {
         await using var data = await Seed.CreateAsync();
-        data.Rate(15.01m, 2026, 11);
+        data.Rate(25000m, 2026, 11);
         data.Rate(999m, 2027, 1);
-        data.Attend(data.Shift(Day), Utc(Day, 1), 1);
-        data.Attend(data.Shift(Day.AddDays(1)), Utc(Day.AddDays(1), 1), 1);
+        // Ca 1: 7 giờ 18 phút (438 phút) -> làm tròn xuống 7.0 giờ -> 175,000đ
+        data.Attend(data.Shift(Day), Utc(Day, 1), 438);
+        // Ca 2: 29 phút -> làm tròn xuống 0.0 giờ -> 0đ
+        data.Attend(data.Shift(Day.AddDays(1)), Utc(Day.AddDays(1), 1), 29);
 
         var preview = await data.Preview();
         var row = Assert.Single(preview.Employees);
         Assert.Equal(11, row.EffectiveRate!.EffectiveMonth);
-        Assert.Equal(2, row.TotalWorkingMinutes);
-        Assert.Equal(1m, row.EstimatedGrossSalary);
-        Assert.Equal(new decimal?[] { 0m, 1m }, row.AttendanceDetails.Select(d => d.EstimatedAmount));
+        Assert.Equal(467, row.TotalWorkingMinutes);
+        Assert.Equal(7.0m, row.TotalRoundedHours);
+        Assert.Equal(175000m, row.EstimatedGrossSalary);
+        Assert.Equal(new decimal?[] { 175000m, 0m }, row.AttendanceDetails.Select(d => d.EstimatedAmount));
+        Assert.Equal(new[] { 7.0m, 0.0m }, row.AttendanceDetails.Select(d => d.RoundedHours));
         Assert.True(row.CanConfirm);
     }
 
@@ -49,6 +55,7 @@ public sealed partial class PayrollServiceTests
         var detail = Assert.Single(employee.AttendanceDetails);
         Assert.Equal(date, detail.WorkDate);
         Assert.Equal(480, detail.ValidWorkingMinutes);
+        Assert.Equal(8.0m, detail.RoundedHours);
         Assert.Equal(200000m, detail.EstimatedAmount);
         Assert.Null(detail.ShiftId);
         Assert.Equal("LockedEmployee", Assert.Single(employee.Warnings).Code);
@@ -58,7 +65,7 @@ public sealed partial class PayrollServiceTests
     }
 
     [Theory]
-    [InlineData(null, null, "MissingCheckOut")]
+    [InlineData(null, null, "MissingCheckInOut")]
     [InlineData(120, null, "MissingWorkingMinutes")]
     [InlineData(120, -1, "InvalidAttendanceDuration")]
     [InlineData(120, 121, "InvalidAttendanceDuration")]
@@ -121,17 +128,18 @@ public sealed partial class PayrollServiceTests
         {
             case "Full":
                 Assert.Equal(PayrollLeaveCoverage.Full, detail.LeaveCoverage);
+                Assert.Equal("ExcusedAbsence", detail.AttendanceStatus);
                 Assert.Empty(row.Warnings);
                 Assert.Equal(leave.Id, Assert.Single(row.ApprovedLeaves).Id);
                 break;
             case "Partial":
                 Assert.Equal(PayrollLeaveCoverage.Partial, detail.LeaveCoverage);
                 Assert.Contains(row.Warnings, w => w.Code == "PartialLeaveRequiresReview");
-                Assert.Contains(row.Warnings, w => w.Code == "MissingCheckIn");
+                Assert.Contains(row.Warnings, w => w.Code == "MissingCheckInOut");
                 break;
             default:
                 Assert.Equal(PayrollLeaveCoverage.None, detail.LeaveCoverage);
-                Assert.Equal("MissingCheckIn", Assert.Single(row.Warnings).Code);
+                Assert.Equal("MissingCheckInOut", Assert.Single(row.Warnings).Code);
                 Assert.Empty(row.ApprovedLeaves);
                 break;
         }
@@ -163,7 +171,7 @@ public sealed partial class PayrollServiceTests
         var first = data.Attend(data.Shift(last, 22, 6), Utc(last, 15), 480);
         var second = data.Attend(data.Shift(next, 1, 9), Utc(last, 18), 60);
         var dec = await data.Preview();
-        var jan = await data.Preview(2027, 1);
+        var jan = await data.Preview(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 1));
         Assert.Equal(0, dec.TotalValidWorkingMinutes);
         Assert.Equal(0, jan.TotalValidWorkingMinutes);
         foreach (var (result, source, other) in new[] { (dec, first, second), (jan, second, first) })
@@ -199,6 +207,7 @@ public sealed partial class PayrollServiceTests
             CultureInfo.CurrentCulture = previousCulture;
         }
 
+        data.Db.Entry(first).Property(a => a.CheckedOutAtUtc).CurrentValue = Utc(Day, 1).AddMinutes(59);
         data.Db.Entry(first).Property(a => a.ActualWorkingMinutes).CurrentValue = 59;
         var edited = await data.Preview();
         Assert.NotEqual(initial.PreviewHash, edited.PreviewHash);
@@ -216,12 +225,21 @@ public sealed partial class PayrollServiceTests
         data.Rate(25000m);
         data.Shift(Day);
         var end = Utc(Day, 10);
-        var during = await data.Preview(at: end.AddTicks(-1));
-        var after = await data.Preview(at: end);
-        Assert.Contains("UnfinishedShiftInPeriod", during.BlockingCodes);
-        Assert.DoesNotContain("MissingCheckIn", during.BlockingCodes);
-        Assert.True(after.HasBlockingWarnings);
-        Assert.NotEqual(during.PreviewHash, after.PreviewHash);
+        // Chọn ngày kết thúc là 15/12 và clock ở cuối ngày 14/12 (giờ VN) để đảm bảo Day (14/12) không bị loại trừ hôm nay
+        var beforeEndClock = end.AddTicks(-1);
+        var during = await data.Preview(Day, Day.AddDays(1), at: beforeEndClock.AddDays(1));
+        // Kiểm tra trực tiếp khi giờ hiện tại ngay trước scheduledEnd (nhưng trong kỳ 13/12 - 14/12 với clock ở ngày 15/12 không dùng được) -> kiểm tra qua ca qua đêm 14/12 22:00 - 15/12 06:00 lúc 15/12 05:59 VN (14/12 22:59 UTC)
+        await using var overnightData = await Seed.CreateAsync();
+        overnightData.Rate(25000m);
+        overnightData.Shift(Day, start: 22, end: 6);
+        var overnightEnd = Utc(Day.AddDays(1), 0).AddHours(-1); // 06:00 VN ngày 15/12 = 23:00 UTC ngày 14/12
+        var duringOvernight = await overnightData.Preview(Day, Day, at: overnightEnd.AddTicks(-1));
+        var afterOvernight = await overnightData.Preview(Day, Day, at: overnightEnd);
+        Assert.Contains("UnfinishedShiftInPeriod", duringOvernight.BlockingCodes);
+        Assert.DoesNotContain("MissingCheckInOut", duringOvernight.BlockingCodes);
+        Assert.Contains("MissingCheckInOut", afterOvernight.BlockingCodes);
+        Assert.True(afterOvernight.HasBlockingWarnings);
+        Assert.NotEqual(duringOvernight.PreviewHash, afterOvernight.PreviewHash);
     }
 
     private static DateTime Utc(DateOnly date, int hour) => date.ToDateTime(new TimeOnly(hour, 0), DateTimeKind.Utc);
@@ -229,6 +247,7 @@ public sealed partial class PayrollServiceTests
     private sealed class Seed(TestDatabaseFixture fixture, User employee) : IAsyncDisposable
     {
         public HRShiftManagement.Infrastructure.Persistence.Context.ApplicationDbContext Db => fixture.Context;
+        public Guid EmployeeId => employee.Id;
 
         public static async Task<Seed> CreateAsync(UserStatus status = UserStatus.Active,
             Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null)
@@ -297,10 +316,17 @@ public sealed partial class PayrollServiceTests
             return leave;
         }
 
-        public async Task<PayrollPreviewResponse> Preview(int year = 2026, int month = 12, DateTime? at = null)
+        public Task<PayrollPreviewResponse> Preview(int year = 2026, int month = 12, DateTime? at = null)
+        {
+            var from = new DateOnly(year, month, 1);
+            var to = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+            return Preview(from, to, at);
+        }
+
+        public async Task<PayrollPreviewResponse> Preview(DateOnly fromDate, DateOnly toDate, DateTime? at = null)
         {
             await Db.SaveChangesAsync();
-            return await new PayrollService(Db, new Clock(at ?? Now)).PreviewPayrollAsync(year, month, default);
+            return await new PayrollService(Db, new Clock(at ?? Now)).PreviewPayrollAsync(fromDate, toDate, default);
         }
 
         public ValueTask DisposeAsync() => fixture.DisposeAsync();

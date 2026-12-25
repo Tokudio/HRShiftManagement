@@ -6,8 +6,8 @@ import { Subscription, catchError, map, of, switchMap } from 'rxjs';
 import { PayrollApi } from './payroll-api';
 import { PayrollDialog } from './payroll-dialog';
 import { PayrollEvidenceView } from './payroll-evidence';
-import { duration, localTime, money, months, periodLabel, readError } from './payroll-format';
-import { HistoryPage, PayrollDetail, PayrollItem, Period } from './payroll.models';
+import { duration, localTime, money, rangeLabel, readError, roundedHoursLabel } from './payroll-format';
+import { DateRange, HistoryPage, PayrollDetail, PayrollItem } from './payroll.models';
 import { PayrollSession } from './payroll-session';
 
 @Component({
@@ -21,29 +21,31 @@ export class PayrollHistory {
   private readonly destroy = inject(DestroyRef);
   private request?: Subscription;
   private pageNumber = 1;
-  private filters: Partial<Period> = {};
+  private filters: Partial<DateRange> = {};
   readonly loading = signal(false);
   readonly error = signal('');
   readonly result = signal<HistoryPage | null>(null);
   readonly money = money;
   readonly duration = duration;
   readonly time = localTime;
-  readonly period = periodLabel;
-  readonly months = months;
-  year: number | null = null;
-  month: number | null = null;
+  readonly range = rangeLabel;
+  fromDate = '';
+  toDate = '';
 
   constructor() { this.load(); }
 
   filter(): void {
-    if (this.year !== null && (!Number.isInteger(this.year) || this.year < 2000 || this.year > 2100)) {
+    if (this.fromDate && this.toDate && this.fromDate > this.toDate) {
       this.request?.unsubscribe();
       this.loading.set(false);
       this.result.set(null);
-      this.error.set('Năm lọc phải từ 2000 đến 2100.');
+      this.error.set('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.');
       return;
     }
-    this.filters = { year: this.year ?? undefined, month: this.month ?? undefined };
+    this.filters = {
+      fromDate: this.fromDate || undefined,
+      toDate: this.toDate || undefined,
+    };
     this.load(1);
   }
 
@@ -79,8 +81,9 @@ export class ConfirmedPayroll {
   readonly error = signal('');
   readonly money = money;
   readonly duration = duration;
+  readonly roundedLabel = roundedHoursLabel;
   readonly time = localTime;
-  readonly period = periodLabel;
+  readonly range = rangeLabel;
 
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {

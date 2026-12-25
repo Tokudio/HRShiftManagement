@@ -1,17 +1,14 @@
 <section class="pay-page">
   <header class="pay-heading">
-    <div><h1>Lịch sử bảng lương</h1><p>Tra cứu các kỳ lương đã xác nhận.</p></div>
+    <div><h1>Lịch sử bảng lương</h1><p>Tra cứu các kỳ lương theo khoảng ngày đã xác nhận.</p></div>
     <button type="button" class="pay-button" [disabled]="loading()" (click)="load()">Làm mới</button>
   </header>
   <form class="pay-card pay-filters" (ngSubmit)="filter()">
-    <label class="pay-field">Tháng
-      <select name="month" [(ngModel)]="month">
-        <option [ngValue]="null">Tất cả</option>
-        @for (item of months; track item) { <option [ngValue]="item">{{ item }}</option> }
-      </select>
+    <label class="pay-field">Từ ngày
+      <input name="fromDate" type="date" [(ngModel)]="fromDate" [max]="toDate || undefined">
     </label>
-    <label class="pay-field">Năm
-      <input name="year" type="number" min="2000" max="2100" [(ngModel)]="year" placeholder="Tất cả">
+    <label class="pay-field">Đến ngày
+      <input name="toDate" type="date" [(ngModel)]="toDate" [min]="fromDate || undefined">
     </label>
     <button class="pay-button pay-primary">Áp dụng bộ lọc</button>
   </form>
@@ -29,7 +26,7 @@
               <th scope="col">Trạng thái</th><th scope="col">Chi tiết</th></tr></thead>
             <tbody>
               @for (row of page.items; track row.payrollId) {
-                <tr><td><strong>{{ period(row) }}</strong></td><td class="pay-number">{{ row.totalEmployees }}</td>
+                <tr><td><strong>{{ range(row) }}</strong></td><td class="pay-number">{{ row.totalEmployees }}</td>
                   <td class="pay-number">{{ duration(row.totalWorkingMinutes) }}</td><td class="pay-number">{{ money(row.totalAmount) }}</td>
                   <td>{{ time(row.confirmedAtUtc) }}</td><td><p class="pay-muted">{{ row.confirmedByUserId }}</p></td>
                   <td><span class="pay-tag">Đã xác nhận</span></td>

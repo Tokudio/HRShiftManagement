@@ -8,10 +8,10 @@ import { PayrollApi } from './payroll-api';
 import { PayrollDialog } from './payroll-dialog';
 import { PayrollEvidenceView } from './payroll-evidence';
 import {
-  currentPeriod, duration, errorCode, lastPeriod, money, months, periodKey, periodLabel, readError,
-  samePeriod, validHash, validPeriod, warningLabel, warningSeverity, workDate,
+  defaultPayrollRange, duration, errorCode, money, rangeKey, rangeLabel, readError, roundedHoursLabel,
+  sameRange, todayVietnam, validHash, validRange, warningLabel, warningSeverity, workDate,
 } from './payroll-format';
-import { Money, PayrollSummary, Period, Preview, PreviewEmployee } from './payroll.models';
+import { DateRange, Money, PayrollSummary, Preview, PreviewEmployee } from './payroll.models';
 import { PayrollSession } from './payroll-session';
 
 @Component({
@@ -24,7 +24,8 @@ export class PayrollPreview {
   private readonly session = inject(PayrollSession);
   private readonly destroy = inject(DestroyRef);
   private previewRequest?: Subscription;
-  readonly selection = signal(lastPeriod());
+  readonly selection = signal<DateRange>(defaultPayrollRange());
+  readonly today = todayVietnam();
   readonly data = signal<Preview | null>(null);
   readonly official = signal<PayrollSummary | null>(null);
   readonly detail = signal<PreviewEmployee | null>(null);
@@ -37,31 +38,36 @@ export class PayrollPreview {
   private knownConfirmed = false;
   readonly message = signal('');
   readonly error = signal('');
-  readonly latest = currentPeriod();
-  readonly months = months;
   readonly money = money;
   readonly duration = duration;
-  readonly periodLabel = periodLabel;
+  readonly roundedLabel = roundedHoursLabel;
+  readonly rangeLabel = rangeLabel;
   readonly label = warningLabel;
   readonly severity = warningSeverity;
   readonly date = workDate;
-  readonly canLoad = computed(() => validPeriod(this.selection()) && periodKey(this.selection()) <= periodKey(this.latest));
+
+  readonly canLoad = computed(() => {
+    const r = this.selection();
+    return validRange(r) && r.fromDate <= this.today;
+  });
+
   readonly canConfirm = computed(() => {
     const preview = this.data();
-    return !!preview && samePeriod(preview, this.selection()) && validHash(preview.previewHash) &&
-      preview.calculationVersion === 2 && preview.canConfirm === true && !preview.hasBlockingWarnings && !preview.confirmedPayrollId &&
+    return !!preview && sameRange(preview, this.selection()) && validHash(preview.previewHash) &&
+      preview.calculationVersion === 3 && preview.canConfirm === true && !preview.hasBlockingWarnings && !preview.confirmedPayrollId &&
       !this.official() && !this.loading() && !this.submitting() && !this.uncertain() && this.session.valid();
   });
+
   readonly flagged = computed(() => this.data()?.employees.filter(employee => employee.warnings.length > 0) ?? []);
 
   constructor() {
-    if (this.session.unresolvedPayroll.has(periodKey(this.selection()))) this.markUncertain(this.selection());
+    if (this.session.unresolvedPayroll.has(rangeKey(this.selection()))) this.markUncertain(this.selection());
   }
 
-  select(field: keyof Period, value: number): void {
+  select(field: keyof DateRange, value: string): void {
     if (this.submitting() || this.uncertain()) return;
     this.previewRequest?.unsubscribe();
-    this.selection.update(period => ({ ...period, [field]: Number(value) }));
+    this.selection.update(range => ({ ...range, [field]: value }));
     this.data.set(null);
     this.official.set(null);
     this.detail.set(null);
@@ -69,23 +75,23 @@ export class PayrollPreview {
     this.loading.set(false);
     this.error.set('');
     this.message.set('');
-    if (this.session.unresolvedPayroll.has(periodKey(this.selection()))) this.markUncertain(this.selection());
+    if (this.session.unresolvedPayroll.has(rangeKey(this.selection()))) this.markUncertain(this.selection());
   }
 
   load(): void {
     if (!this.canLoad() || this.submitting() || this.uncertain() || !this.session.check()) return;
-    const period = this.selection();
+    const range = this.selection();
     this.previewRequest?.unsubscribe();
     this.loading.set(true);
     this.data.set(null);
     this.dialog.set(false);
     this.detail.set(null);
     this.error.set('');
-    this.previewRequest = this.api.preview(period).pipe(this.session.guard(), takeUntilDestroyed(this.destroy)).subscribe({
+    this.previewRequest = this.api.preview(range).pipe(this.session.guard(), takeUntilDestroyed(this.destroy)).subscribe({
       next: preview => {
         this.loading.set(false);
-        if (samePeriod(preview, period)) this.data.set(preview);
-        else this.error.set('Phản hồi không khớp kỳ lương đã chọn.');
+        if (sameRange(preview, range)) this.data.set(preview);
+        else this.error.set('Phản hồi không khớp khoảng ngày tính lương đã chọn.');
       },
       error: error => {
         this.loading.set(false);
@@ -97,27 +103,29 @@ export class PayrollPreview {
   submit(): void {
     const preview = this.data();
     if (!preview || !this.dialog() || !this.canConfirm() || !this.session.check()) return;
-    const period = this.selection();
-    const key = periodKey(period);
+    const range = this.selection();
+    const key = rangeKey(range);
     this.session.unresolvedPayroll.add(key);
     this.submitting.set(true);
     this.error.set('');
-    this.api.confirm({ ...period, previewHash: preview.previewHash })
+    this.api.confirm({ ...range, previewHash: preview.previewHash })
       .pipe(this.session.guard(), takeUntilDestroyed(this.destroy)).subscribe({
         next: result => {
           this.finishSubmit();
-          if (!this.isOfficial(result, period)) {
-            this.markUncertain(period);
+          if (!this.isOfficial(result)) {
+            this.markUncertain(range);
             return;
           }
-          this.acceptOfficial(result);
+          this.acceptOfficial(result, key);
         },
         error: error => {
           this.finishSubmit();
           const code = errorCode(error);
-          if (code === 'PayrollAlreadyConfirmed') {
-            this.knownConfirmed = true;
-            this.markUncertain(period, 'Kỳ đã được xác nhận. Đang tra cứu bảng lương chính thức.');
+          if (code === 'PayrollShiftAlreadyPaid' || code === 'PayrollAlreadyConfirmed') {
+            this.session.unresolvedPayroll.delete(key);
+            this.data.set(null);
+            this.message.set('Một số ca làm việc đã được thanh toán ở bảng lương khác. Đang tải lại bản tạm tính mới.');
+            this.load();
           } else if (error instanceof HttpErrorResponse && [400, 401, 403, 409].includes(error.status)) {
             this.session.unresolvedPayroll.delete(key);
             this.data.set(null);
@@ -127,10 +135,10 @@ export class PayrollPreview {
                 : 'Kỳ chưa đủ điều kiện xác nhận. Hãy xem các cảnh báo mới.');
               this.load();
             } else {
-              this.error.set(error.status === 400 ? 'Yêu cầu xác nhận không hợp lệ. Hãy tải lại bản tạm tính.' : readError(error));
+              this.error.set(error.status === 400 ? readError(error) : readError(error));
             }
           } else {
-            this.markUncertain(period);
+            this.markUncertain(range);
           }
         },
       });
@@ -138,17 +146,19 @@ export class PayrollPreview {
 
   reconcile(): void {
     if (this.checking() || !this.uncertain() || !this.session.check()) return;
-    const period = this.selection();
+    const range = this.selection();
     this.checking.set(true);
     this.checkedAbsent.set(false);
-    this.api.history(1, period).pipe(this.session.guard(), takeUntilDestroyed(this.destroy)).subscribe({
+    this.api.history(1, range).pipe(this.session.guard(), takeUntilDestroyed(this.destroy)).subscribe({
       next: page => {
         this.checking.set(false);
-        const result = Array.isArray(page?.items) ? page.items.find(row => this.isOfficial(row, period)) : undefined;
-        if (result) this.acceptOfficial(result);
+        const result = Array.isArray(page?.items)
+          ? page.items.find(row => this.isOfficial(row) && row.fromDate === range.fromDate)
+          : undefined;
+        if (result) this.acceptOfficial(result, rangeKey(range));
         else if (!this.knownConfirmed && Array.isArray(page?.items)) {
           this.checkedAbsent.set(true);
-          this.message.set('Chưa tìm thấy bảng lương đã lưu. Yêu cầu trước vẫn có thể hoàn tất. Hãy kiểm tra lịch sử rồi tải lại bản tạm tính nếu cần xác nhận lại.');
+          this.message.set('Chưa tìm thấy bảng lương đã lưu. Hãy kiểm tra lịch sử rồi tải lại bản tạm tính nếu cần xác nhận lại.');
         } else this.message.set('Chưa đọc được bảng lương chính thức của kỳ này. Hãy tra cứu lại lịch sử.');
       },
       error: () => {
@@ -160,7 +170,7 @@ export class PayrollPreview {
 
   reviewAgain(): void {
     if (!this.checkedAbsent() || this.checking()) return;
-    this.session.unresolvedPayroll.delete(periodKey(this.selection()));
+    this.session.unresolvedPayroll.delete(rangeKey(this.selection()));
     this.uncertain.set(false);
     this.checkedAbsent.set(false);
     this.message.set('Kiểm tra lại dữ liệu và mở hộp thoại mới nếu cần xác nhận.');
@@ -180,22 +190,22 @@ export class PayrollPreview {
     this.submitting.set(false);
     this.dialog.set(false);
   }
-  private markUncertain(period: Period, note = 'Chưa xác định được kết quả xác nhận. Đang tra cứu kỳ lương.') {
-    this.session.unresolvedPayroll.add(periodKey(period));
+  private markUncertain(range: DateRange, note = 'Chưa xác định được kết quả xác nhận. Đang tra cứu lịch sử.') {
+    this.session.unresolvedPayroll.add(rangeKey(range));
     this.data.set(null);
     this.uncertain.set(true);
     this.message.set(note);
     this.reconcile();
   }
-  private acceptOfficial(result: PayrollSummary): void {
-    this.session.unresolvedPayroll.delete(periodKey(result));
+  private acceptOfficial(result: PayrollSummary, key: string): void {
+    this.session.unresolvedPayroll.delete(key);
     this.data.set(null);
     this.official.set(result);
     this.uncertain.set(false);
     this.message.set('Bảng lương đã được xác nhận và lưu chính thức.');
   }
-  private isOfficial(result: PayrollSummary | null, period: Period): result is PayrollSummary {
-    return !!result && samePeriod(result, period) && result.status === 'Confirmed' &&
+  private isOfficial(result: PayrollSummary | null): result is PayrollSummary {
+    return !!result && result.status === 'Confirmed' &&
       typeof result.payrollId === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(result.payrollId) &&
       typeof result.confirmedAtUtc === 'string' && Number.isFinite(Date.parse(result.confirmedAtUtc)) &&
       Number.isInteger(result.totalEmployees) && result.totalEmployees > 0 &&

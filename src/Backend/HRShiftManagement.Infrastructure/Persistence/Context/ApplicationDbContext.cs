@@ -57,6 +57,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<EmployeeSalaryRate> EmployeeSalaryRates => Set<EmployeeSalaryRate>();
     public DbSet<Payroll> Payrolls => Set<Payroll>();
     public DbSet<PayrollItem> PayrollItems => Set<PayrollItem>();
+    public DbSet<PayrollShiftEntry> PayrollShiftEntries => Set<PayrollShiftEntry>();
     public DbSet<Badge> Badges => Set<Badge>();
     public DbSet<EmployeeBadge> EmployeeBadges => Set<EmployeeBadge>();
     public DbSet<Conversation> Conversations => Set<Conversation>();

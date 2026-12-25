@@ -6,6 +6,8 @@ public sealed class Payroll
     public Guid Id { get; init; }
     public int Year { get; init; }
     public int Month { get; init; }
+    public DateOnly FromDate { get; init; }
+    public DateOnly ToDate { get; init; }
     public DateOnly PeriodStart { get; init; }
     public DateOnly PeriodEndExclusive { get; init; }
     public int TotalEmployees { get; init; }
@@ -17,4 +19,5 @@ public sealed class Payroll
     public DateTimeOffset ConfirmedAtUtc { get; init; }
     public Guid ConfirmedByUserId { get; init; }
     public ICollection<PayrollItem> Items { get; init; } = new List<PayrollItem>();
+    public ICollection<PayrollShiftEntry> ShiftEntries { get; init; } = new List<PayrollShiftEntry>();
 }

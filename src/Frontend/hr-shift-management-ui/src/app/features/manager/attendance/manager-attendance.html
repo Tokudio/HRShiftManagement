@@ -1,64 +1,47 @@
 <section class="attendance-manager">
-
   <div class="attendance-page-content">
-
-    <!-- TIEU DE CHUAN THEO TRANG PHAN CA -->
     <header class="attendance-page-header manager-page-heading">
       <h1>Theo dõi chấm công</h1>
-
       <p class="page-description">
-        Lọc theo nhân viên / thời gian và phát hiện thiếu
-        check-in hoặc check-out.
+        Theo dõi các ca làm việc, lọc theo trạng thái và xử lý chấm công bù, vắng có phép, vắng không phép hoặc hủy ca.
       </p>
     </header>
 
-    <!-- KHUNG DU LIEU CHAM CONG -->
     <section class="attendance-panel">
-
       <h2 class="panel-title">Dữ liệu chấm công</h2>
 
-      <!-- BO LOC -->
-      <form
-        class="filter-bar"
-        (ngSubmit)="applyFilters()">
-
+      <form class="filter-bar" (ngSubmit)="applyFilters()">
         <div class="filter-field employee-filter">
           <label for="employeeId">Nhân viên</label>
-          <select
-            id="employeeId"
-            name="employeeId"
-            [(ngModel)]="employeeId">
-
+          <select id="employeeId" name="employeeId" [(ngModel)]="employeeId">
             <option value="">Tất cả nhân viên</option>
-
             @for (employee of employees; track employee.id) {
-              <option [value]="employee.id">
-                {{ employee.fullName }}
-              </option>
+              <option [value]="employee.id">{{ employee.fullName }}</option>
             }
           </select>
         </div>
 
         <div class="filter-field">
           <label for="fromDate">Từ ngày</label>
-          <input
-            id="fromDate"
-            name="fromDate"
-            type="date"
-            [(ngModel)]="fromDate"
-            [max]="toDate"
-            required />
+          <input id="fromDate" name="fromDate" type="date" [(ngModel)]="fromDate" [max]="toDate" required />
         </div>
 
         <div class="filter-field">
           <label for="toDate">Đến ngày</label>
-          <input
-            id="toDate"
-            name="toDate"
-            type="date"
-            [(ngModel)]="toDate"
-            [min]="fromDate"
-            required />
+          <input id="toDate" name="toDate" type="date" [(ngModel)]="toDate" [min]="fromDate" required />
+        </div>
+
+        <div class="filter-field">
+          <label for="statusFilter">Trạng thái</label>
+          <select id="statusFilter" name="statusFilter" [(ngModel)]="statusFilter">
+            <option value="">Tất cả trạng thái</option>
+            <option value="Valid">Hợp lệ</option>
+            <option value="MissingCheckInOut">Thiếu check-in/out</option>
+            <option value="ManualAdjusted">Đã chấm công bù</option>
+            <option value="ExcusedAbsence">Vắng có phép</option>
+            <option value="UnexcusedAbsence">Vắng không phép</option>
+            <option value="Cancelled">Hủy ca</option>
+          </select>
         </div>
 
         <div class="filter-field">
@@ -71,52 +54,30 @@
         </div>
 
         <div class="filter-buttons">
-
-          <button
-            type="submit"
-            class="btn-filter"
-            [disabled]="loading || exporting">
+          <button type="submit" class="btn-filter" [disabled]="loading || exporting">
             Lọc dữ liệu
           </button>
-
-          <button
-            type="button"
-            class="btn-export"
-            (click)="exportReport()"
-            [disabled]="loading || exporting">
-
+          <button type="button" class="btn-export" (click)="exportReport()" [disabled]="loading || exporting">
             {{ exporting ? 'Đang xuất...' : 'Xuất báo cáo' }}
           </button>
-
         </div>
-
       </form>
 
-      <!-- THONG BAO -->
       @if (employeeError) {
-        <div class="notice notice-warning" role="alert">
-          {{ employeeError }}
-        </div>
+        <div class="notice notice-warning" role="alert">{{ employeeError }}</div>
       }
-
       @if (errorMessage) {
-        <div class="notice notice-error" role="alert">
-          {{ errorMessage }}
-        </div>
+        <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
       }
-
+      @if (actionMessage) {
+        <div class="notice notice-success" role="status">{{ actionMessage }}</div>
+      }
       @if (exportMessage) {
-        <div class="notice notice-success" role="status">
-          {{ exportMessage }}
-        </div>
+        <div class="notice notice-success" role="status">{{ exportMessage }}</div>
       }
 
-      <!-- BANG CHAM CONG -->
-      <div class="table-container" tabindex="0" role="region" aria-label="Bảng theo dõi chấm công"
-           [attr.aria-busy]="loading">
-
+      <div class="table-container" tabindex="0" role="region" aria-label="Bảng theo dõi chấm công" [attr.aria-busy]="loading">
         <table class="attendance-table">
-
           <thead>
             <tr>
               <th scope="col">Nhân viên</th>
@@ -127,141 +88,172 @@
               <th scope="col">Thời gian</th>
               <th scope="col">Trạng thái</th>
               <th scope="col">Giờ vào</th>
+              <th scope="col">Thao tác</th>
             </tr>
           </thead>
 
           <tbody>
-
             @if (loading) {
-
               <tr>
-                <td colspan="8" class="message-cell">
-                  Đang tải dữ liệu chấm công...
-                </td>
+                <td colspan="9" class="message-cell">Đang tải dữ liệu chấm công...</td>
               </tr>
-
             } @else if (report; as data) {
-
-              @for (
-                item of data.items;
-                track item.shiftAssignmentId
-              ) {
-
+              @for (item of data.items; track item.shiftAssignmentId) {
                 <tr>
-
-                  <td class="employee-name">
-                    {{ item.employeeName }}
-                  </td>
-
-                  <td>
-                    {{ formatDate(item.workDate) }}
-                  </td>
-
-                  <td>
-                    {{ item.shiftName }}
-                  </td>
-
-                  <td>
-                    {{ formatTime(item.checkedInAtUtc) }}
-                  </td>
-
-                  <td>
-                    {{ formatTime(item.checkedOutAtUtc) }}
-                  </td>
-
-                  <td
-                    [class.missing-duration]="
-                      isMissing(item.status)">
-
+                  <td class="employee-name">{{ item.employeeName }}</td>
+                  <td>{{ formatDate(item.workDate) }}</td>
+                  <td>{{ item.shiftName }}</td>
+                  <td>{{ formatTime(item.checkedInAtUtc) }}</td>
+                  <td>{{ formatTime(item.checkedOutAtUtc) }}</td>
+                  <td [class.missing-duration]="isMissing(item.status)">
                     {{ durationLabel(item) }}
                   </td>
-
+                  <td>
+                    <span
+                      class="status-badge"
+                      [class.badge-valid]="item.status === 'Valid' || item.status === 'Completed'"
+                      [class.badge-missing]="isMissing(item.status)"
+                      [class.badge-manual]="item.status === 'ManualAdjusted'"
+                      [class.badge-excused]="item.status === 'ExcusedAbsence'"
+                      [class.badge-unexcused]="item.status === 'UnexcusedAbsence'"
+                      [class.badge-cancelled]="item.status === 'Cancelled'"
+                      [class.badge-working]="item.status === 'InProgress'"
+                      [class.badge-pending]="item.status === 'NotStarted' || item.status === 'NotCheckedIn'">
+                      {{ statusLabel(item) }}
+                    </span>
+                    @if (item.adjustmentReason) {
+                      <div class="adjustment-meta">
+                        <span class="adj-reason">{{ item.adjustmentReason }}</span>
+                        @if (item.adjustedByName || item.adjustedAtUtc) {
+                          <small class="adj-audit">
+                            {{ item.adjustedByName || 'Quản lý' }}
+                            @if (item.adjustedAtUtc) { · {{ formatDateTime(item.adjustedAtUtc) }} }
+                          </small>
+                        }
+                      </div>
+                    }
+                  </td>
                   <td>
                     <span
                       class="status-text"
-                      [class.status-good]="item.status === 'Completed'"
-                      [class.status-missing]="
-                        isMissing(item.status)"
-                      [class.status-working]="
-                        item.status === 'InProgress'"
-                      [class.status-pending]="
-                        item.status === 'NotStarted' ||
-                        item.status === 'NotCheckedIn'">
-
-                      {{ statusLabel(item) }}
-
-                    </span>
-                  </td>
-                  <td>
-                    <span class="status-text"
                       [class.status-good]="item.isLate === false"
                       [class.status-late]="item.isLate === true">
                       {{ punctualityLabel(item) }}
                     </span>
                   </td>
-
+                  <td>
+                    @if (item.isPayrollLocked) {
+                      <span class="locked-tag">Đã chốt lương</span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn-action"
+                        (click)="openAdjustModal(item)">
+                        Xử lý
+                      </button>
+                    }
+                  </td>
                 </tr>
-
               } @empty {
-
                 <tr>
-                  <td colspan="8" class="message-cell">
+                  <td colspan="9" class="message-cell">
                     Không có dữ liệu chấm công trong khoảng thời gian này.
                   </td>
                 </tr>
-
               }
-
             } @else {
-
               <tr>
-                <td colspan="8" class="message-cell">
-                  Chưa có dữ liệu để hiển thị.
-                </td>
+                <td colspan="9" class="message-cell">Chưa có dữ liệu để hiển thị.</td>
               </tr>
-
             }
-
           </tbody>
         </table>
-
       </div>
 
-      <!-- PHAN TRANG -->
       @if (!loading && report && report.totalCount > 0) {
-
         <div class="table-footer">
-
-          <span class="record-count">
-            Tổng cộng: {{ report.totalCount }} bản ghi
-          </span>
-
+          <span class="record-count">Tổng cộng: {{ report.totalCount }} bản ghi</span>
           <div class="pagination">
-
-            <button
-              type="button"
-              (click)="changePage(page - 1)"
-              [disabled]="page <= 1 || loading">
-              Trước
-            </button>
-
+            <button type="button" (click)="changePage(page - 1)" [disabled]="page <= 1 || loading">Trước</button>
             <span>{{ page }} / {{ totalPages }}</span>
-
-            <button
-              type="button"
-              (click)="changePage(page + 1)"
-              [disabled]="!report.hasMore || loading">
-              Sau
-            </button>
-
+            <button type="button" (click)="changePage(page + 1)" [disabled]="!report.hasMore || loading">Sau</button>
           </div>
-
         </div>
-
       }
-
     </section>
-
   </div>
 
+  @if (adjustTarget; as target) {
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Xử lý chấm công" (click)="closeAdjustModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <h3>Xử lý chấm công</h3>
+            <p>{{ target.employeeName }} · {{ formatDate(target.workDate) }} · {{ target.shiftName }}</p>
+          </div>
+          <button type="button" class="modal-close" aria-label="Đóng" (click)="closeAdjustModal()" [disabled]="adjustSaving">×</button>
+        </div>
+
+        <div class="action-tabs" role="tablist">
+          <button type="button" role="tab" [class.active]="adjustAction === 'manual'" (click)="selectAdjustAction('manual')">Chấm công bù</button>
+          <button type="button" role="tab" [class.active]="adjustAction === 'excused'" (click)="selectAdjustAction('excused')">Vắng có phép</button>
+          <button type="button" role="tab" [class.active]="adjustAction === 'unexcused'" (click)="selectAdjustAction('unexcused')">Vắng không phép</button>
+          <button type="button" role="tab" [class.active]="adjustAction === 'cancel'" (click)="selectAdjustAction('cancel')">Hủy ca</button>
+        </div>
+
+        <form class="modal-form" (ngSubmit)="submitAdjustment()">
+          @if (adjustAction === 'manual') {
+            <div class="modal-grid">
+              <label class="modal-field">
+                Giờ vào (Check-in)
+                <input type="datetime-local" name="adjustCheckInLocal" [(ngModel)]="adjustCheckInLocal" required [disabled]="adjustSaving" />
+              </label>
+              <label class="modal-field">
+                Giờ ra (Check-out)
+                <input type="datetime-local" name="adjustCheckOutLocal" [(ngModel)]="adjustCheckOutLocal" required [disabled]="adjustSaving" />
+              </label>
+            </div>
+          }
+
+          @if (adjustAction === 'excused') {
+            <label class="checkbox-field">
+              <input type="checkbox" name="adjustIsPaidLeave" [(ngModel)]="adjustIsPaidLeave" [disabled]="adjustSaving" />
+              <span>Có hưởng lương cho ca này (mặc định không hưởng lương = 0 ₫)</span>
+            </label>
+          }
+
+          @if (adjustAction === 'unexcused') {
+            <p class="modal-hint">Ca đánh dấu <strong>Vắng không phép</strong> sẽ được tính 0 giờ, 0 ₫ khi lập bảng lương.</p>
+          }
+
+          @if (adjustAction === 'cancel') {
+            <p class="modal-hint">Ca đánh dấu <strong>Hủy ca</strong> sẽ được tính 0 giờ, 0 ₫ khi lập bảng lương.</p>
+          }
+
+          <label class="modal-field">
+            Lý do điều chỉnh (bắt buộc)
+            <textarea
+              name="adjustReason"
+              rows="3"
+              maxlength="1000"
+              placeholder="Nhập lý do chi tiết..."
+              [(ngModel)]="adjustReason"
+              required
+              [disabled]="adjustSaving"></textarea>
+          </label>
+
+          @if (adjustError) {
+            <div class="notice notice-error" role="alert">{{ adjustError }}</div>
+          }
+
+          <div class="modal-footer">
+            <button type="button" class="btn-export" (click)="closeAdjustModal()" [disabled]="adjustSaving">Hủy</button>
+            <button type="submit" class="btn-filter" [disabled]="adjustSaving">
+              {{ adjustSaving ? 'Đang lưu...' : 'Lưu điều chỉnh' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
 </section>

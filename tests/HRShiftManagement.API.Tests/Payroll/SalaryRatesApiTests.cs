@@ -113,11 +113,13 @@ public sealed class SalaryRatesApiTests
     {
         using var app = new TestApplication();
         await app.AddEmployeeProfileAsync();
+        await app.AddCompletedShiftAsync(new DateOnly(2026, 10, 15));
         using var client = app.CreateClient(app.Manager);
         var inUse = await CreateRate(10);
         var future = await CreateRate(12);
-        var preview = (await client.GetFromJsonAsync<PayrollPreviewResponse>("/api/payroll/preview?year=2026&month=10"))!;
-        using var confirm = await client.PostAsJsonAsync("/api/payroll/confirm", new ConfirmPayrollRequest(2026, 10, preview.PreviewHash));
+        var preview = (await client.GetFromJsonAsync<PayrollPreviewResponse>("/api/payroll/preview?fromDate=2026-10-01&toDate=2026-10-31"))!;
+        using var confirm = await client.PostAsJsonAsync("/api/payroll/confirm",
+            new ConfirmPayrollRequest(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31), preview.PreviewHash));
         Assert.Equal(HttpStatusCode.Created, confirm.StatusCode);
 
         var history = (await client.GetFromJsonAsync<EmployeeSalaryRateHistoryResponse>($"{BaseUrl}/{app.Employee.Id}"))!;
@@ -172,6 +174,7 @@ public sealed class SalaryRatesApiTests
         public User Manager { get; } = NewUser("Manager", UserRole.Manager);
         public User Admin { get; } = NewUser("Admin", UserRole.Admin);
         public User Locked { get; } = NewUser("Locked", UserRole.Manager, UserStatus.Locked);
+        internal IServiceProvider Services => _server.Services;
 
         public TestApplication(bool includeEmployee = true, SaveChangesInterceptor? interceptor = null)
         {
@@ -239,6 +242,30 @@ public sealed class SalaryRatesApiTests
                 Id = Guid.NewGuid(), UserId = Employee.Id, EmployeeCode = "NV001", FullName = "Nhân viên"
             });
             await db.SaveChangesAsync();
+        }
+
+        internal async Task<Guid> AddCompletedShiftAsync(DateOnly workDate)
+        {
+            using var scope = _server.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var shift = new Shift
+            {
+                Id = Guid.NewGuid(), Name = "Ca sáng", StartTime = new(8, 0), EndTime = new(16, 0),
+                MinEmployees = 1, MaxEmployees = 5
+            };
+            var assignment = new ShiftAssignment
+            {
+                Id = Guid.NewGuid(), Shift = shift, EmployeeId = Employee.Id, WorkDate = workDate
+            };
+            var startUtc = workDate.ToDateTime(new TimeOnly(1, 0), DateTimeKind.Utc);
+            var endUtc = startUtc.AddHours(8);
+            var attendance = new HRShiftManagement.Domain.Entities.Attendance(assignment, startUtc, endUtc, startUtc);
+            db.ShiftAssignments.Add(assignment);
+            db.Attendances.Add(attendance);
+            db.Entry(attendance).Property(a => a.CheckedOutAtUtc).CurrentValue = endUtc;
+            db.Entry(attendance).Property(a => a.ActualWorkingMinutes).CurrentValue = 480;
+            await db.SaveChangesAsync();
+            return assignment.Id;
         }
 
         private static User NewUser(string name, UserRole role, UserStatus status = UserStatus.Active) => new()

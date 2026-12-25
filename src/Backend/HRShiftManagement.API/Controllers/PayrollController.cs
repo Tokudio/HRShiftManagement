@@ -21,13 +21,13 @@ public sealed class PayrollController(IPayrollService payrollService) : Controll
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Preview(
-        [FromQuery, BindRequired, Range(2000, 2100)] int year,
-        [FromQuery, BindRequired, Range(1, 12)] int month,
+        [FromQuery, BindRequired] DateOnly fromDate,
+        [FromQuery, BindRequired] DateOnly toDate,
         CancellationToken ct)
     {
         try
         {
-            return Ok(await payrollService.PreviewPayrollAsync(year, month, ct));
+            return Ok(await payrollService.PreviewPayrollAsync(fromDate, toDate, ct));
         }
         catch (PayrollRuleException ex)
         {
@@ -53,12 +53,21 @@ public sealed class PayrollController(IPayrollService payrollService) : Controll
     }
 
     [HttpGet]
-    public Task<PayrollHistoryPage> GetHistory(CancellationToken ct,
+    public async Task<IActionResult> GetHistory(CancellationToken ct,
         [FromQuery, Range(1, 1_000_000)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 20,
-        [FromQuery, Range(2000, 2100)] int? year = null,
-        [FromQuery, Range(1, 12)] int? month = null) =>
-        payrollService.GetHistoryAsync(page, pageSize, year, month, ct);
+        [FromQuery] DateOnly? fromDate = null,
+        [FromQuery] DateOnly? toDate = null)
+    {
+        try
+        {
+            return Ok(await payrollService.GetHistoryAsync(page, pageSize, fromDate, toDate, ct));
+        }
+        catch (PayrollRuleException ex)
+        {
+            return PayrollError(ex);
+        }
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetDetail(Guid id, CancellationToken ct) =>

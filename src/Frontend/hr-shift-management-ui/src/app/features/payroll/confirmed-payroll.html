@@ -5,7 +5,7 @@
     <div class="pay-alert" role="alert">{{ error() }} <button type="button" class="pay-button" (click)="load()">Tải lại</button></div>
   } @else if (result(); as view) {
     <header class="pay-heading">
-      <div><h1>Bảng lương kỳ {{ period(view.payroll) }}</h1><p>Xác nhận lúc {{ time(view.payroll.confirmedAtUtc) }}</p>
+      <div><h1>Bảng lương kỳ {{ range(view.payroll) }}</h1><p>Xác nhận lúc {{ time(view.payroll.confirmedAtUtc) }}</p>
         <p>Mã người xác nhận: {{ view.payroll.confirmedByUserId }}</p></div>
       <span class="pay-tag">Đã xác nhận</span>
     </header>
@@ -20,14 +20,14 @@
       @else {
         <div class="pay-table" tabindex="0" role="region" aria-label="Bảng lương chính thức, cuộn ngang">
           <table>
-            <thead><tr><th scope="col">Mã NV</th><th scope="col">Họ và tên</th><th scope="col" class="pay-number">Giờ làm</th>
+            <thead><tr><th scope="col">Mã NV</th><th scope="col">Họ và tên</th><th scope="col" class="pay-number">Giờ làm (làm tròn 0,5h)</th>
               <th scope="col" class="pay-number">Mức lương/giờ</th><th scope="col" class="pay-number">Tổng tiền</th><th scope="col">Chi tiết</th></tr></thead>
             <tbody>
               @for (row of view.items; track row.userId) {
                 <tr><td>{{ row.employeeCodeSnapshot }}</td><td><strong>{{ row.fullNameSnapshot }}</strong></td>
-                  <td class="pay-number">{{ duration(row.totalWorkingMinutes) }}</td>
+                  <td class="pay-number"><strong>{{ roundedLabel(row.totalRoundedHours ?? (row.totalWorkingMinutes / 60)) }}</strong><br><span class="pay-muted">{{ duration(row.totalWorkingMinutes) }}</span></td>
                   <td class="pay-number">{{ row.rate ? money(row.rate.hourlyRate) : 'Không áp dụng' }}</td>
-                  <td class="pay-number">{{ money(row.totalSalary) }}</td>
+                  <td class="pay-number"><strong>{{ money(row.totalSalary) }}</strong></td>
                   <td><button type="button" class="pay-button" [attr.aria-label]="'Xem chi tiết ' + row.fullNameSnapshot" (click)="detail.set(row)">Xem chi tiết</button></td>
                 </tr>
               }
@@ -39,8 +39,8 @@
     @if (detail(); as row) {
       <app-payroll-dialog [title]="row.fullNameSnapshot" (dismiss)="detail.set(null)">
         <div class="pay-evidence">
-          <p class="pay-muted">{{ row.employeeCodeSnapshot }} · Kỳ {{ period(view.payroll) }} · Đã xác nhận</p>
-          <app-payroll-evidence [evidence]="row.evidence" [minutes]="row.totalWorkingMinutes" [rate]="row.rate" [amount]="row.totalSalary" [official]="true" />
+          <p class="pay-muted">{{ row.employeeCodeSnapshot }} · Kỳ {{ range(view.payroll) }} · Đã xác nhận</p>
+          <app-payroll-evidence [evidence]="row.evidence" [minutes]="row.totalWorkingMinutes" [roundedHours]="row.totalRoundedHours ?? null" [rate]="row.rate" [amount]="row.totalSalary" [official]="true" />
         </div>
       </app-payroll-dialog>
     }
