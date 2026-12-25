@@ -1,5 +1,5 @@
 -- SQL tổng hợp độc lập. Điền đúng instance/database và chạy toàn bộ file sau khi xác minh backup.
--- Hỗ trợ prefix #3 đến #13 của chuỗi 9.0.2 (có hoặc chưa có 20261214014107_AddInternalNewsTables) để đồng bộ đủ 14 migration. Nếu một bước lỗi, rollback cả đợt.
+-- Hỗ trợ prefix #3 đến #14 của chuỗi 9.0.2 (có hoặc chưa có 20261214014107_AddInternalNewsTables) để đồng bộ đủ 15 migration. Nếu một bước lỗi, rollback cả đợt.
 -- Các batch bên dưới lấy từ script từng migration, dùng chung transaction của script tổng hợp.
 DECLARE @ExpectedInstance sysname = NULL;
 DECLARE @ExpectedDatabase sysname = NULL;
@@ -56,7 +56,8 @@ BEGIN TRY
         (10, N'20261215001219_AddPayrollManagement'),
         (11, N'20261215012725_AddEmployeeAchievements'),
         (12, N'20261221022409_AddEmployeeAdminMessaging'),
-        (13, N'20261223143320_AddShiftChangeRequestReview');
+        (13, N'20261223143320_AddShiftChangeRequestReview'),
+        (14, N'20261225145830_AddMessageAttachments');
     DECLARE @HasInternalNews bit = CASE WHEN EXISTS (
         SELECT 1 FROM dbo.__EFMigrationsHistory
         WHERE MigrationId = @InternalNewsMigration AND ProductVersion = N'9.0.2'
@@ -66,7 +67,7 @@ BEGIN TRY
         SELECT COUNT(*) FROM dbo.__EFMigrationsHistory
         WHERE MigrationId <> @InternalNewsMigration
     );
-    IF @Before NOT BETWEEN 3 AND 13
+    IF @Before NOT BETWEEN 3 AND 14
        OR EXISTS (SELECT Id FROM @TeamMigrations WHERE Step<=@Before
                  EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h
@@ -2819,7 +2820,50 @@ END CATCH;';
         INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
         VALUES (@InternalNewsMigration, N'9.0.2');
 
-    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>14
+    -- AddMessageAttachments (#14 - 20261225145830_AddMessageAttachments)
+    IF @Before < 14
+    BEGIN
+        IF COL_LENGTH(N'dbo.Messages', N'OriginalFileName') IS NULL
+            ALTER TABLE [dbo].[Messages] ADD [OriginalFileName] nvarchar(255) NULL;
+
+        IF COL_LENGTH(N'dbo.Messages', N'StoredFileName') IS NULL
+            ALTER TABLE [dbo].[Messages] ADD [StoredFileName] nvarchar(100) NULL;
+
+        IF COL_LENGTH(N'dbo.Messages', N'ContentType') IS NULL
+            ALTER TABLE [dbo].[Messages] ADD [ContentType] nvarchar(150) NULL;
+
+        IF COL_LENGTH(N'dbo.Messages', N'FileSizeBytes') IS NULL
+            ALTER TABLE [dbo].[Messages] ADD [FileSizeBytes] bigint NULL;
+
+        IF COL_LENGTH(N'dbo.Messages', N'IsImage') IS NULL
+            ALTER TABLE [dbo].[Messages] ADD [IsImage] bit NULL;
+
+        IF EXISTS (
+            SELECT 1 FROM sys.check_constraints
+            WHERE parent_object_id = OBJECT_ID(N'dbo.Messages', N'U')
+              AND name = N'CK_Messages_Content_NotEmpty'
+        )
+            ALTER TABLE [dbo].[Messages] DROP CONSTRAINT [CK_Messages_Content_NotEmpty];
+
+        ALTER TABLE [dbo].[Messages] WITH CHECK
+            ADD CONSTRAINT [CK_Messages_Content_NotEmpty]
+            CHECK ((LEN(LTRIM(RTRIM([Content]))) > 0 OR [StoredFileName] IS NOT NULL));
+
+        IF NOT EXISTS (
+            SELECT 1 FROM sys.check_constraints
+            WHERE parent_object_id = OBJECT_ID(N'dbo.Messages', N'U')
+              AND name = N'CK_Messages_Attachment_Integrity'
+        )
+            ALTER TABLE [dbo].[Messages] WITH CHECK
+                ADD CONSTRAINT [CK_Messages_Attachment_Integrity]
+                CHECK (([StoredFileName] IS NULL AND [OriginalFileName] IS NULL AND [ContentType] IS NULL AND [FileSizeBytes] IS NULL AND [IsImage] IS NULL) OR ([StoredFileName] IS NOT NULL AND [OriginalFileName] IS NOT NULL AND [ContentType] IS NOT NULL AND [FileSizeBytes] > 0 AND [FileSizeBytes] <= 10485760 AND [IsImage] IS NOT NULL));
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId = N'20261225145830_AddMessageAttachments')
+            INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
+            VALUES (N'20261225145830_AddMessageAttachments', N'9.0.2');
+    END;
+
+    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>15
        OR EXISTS (SELECT Id FROM @TeamMigrations EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
        OR NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=@InternalNewsMigration AND ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM @TeamTables WHERE OBJECT_ID(N'dbo.'+Name,N'U') IS NULL)
@@ -2828,12 +2872,18 @@ END CATCH;';
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'RejectionReason') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedAtUtc') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedByUserId') IS NULL
+       OR COL_LENGTH(N'dbo.Messages', N'OriginalFileName') IS NULL
+       OR COL_LENGTH(N'dbo.Messages', N'StoredFileName') IS NULL
+       OR COL_LENGTH(N'dbo.Messages', N'ContentType') IS NULL
+       OR COL_LENGTH(N'dbo.Messages', N'FileSizeBytes') IS NULL
+       OR COL_LENGTH(N'dbo.Messages', N'IsImage') IS NULL
+       OR NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.Messages', N'U') AND name = N'CK_Messages_Attachment_Integrity' AND is_disabled = 0 AND is_not_trusted = 0)
        OR EXISTS (SELECT 1 FROM sys.foreign_keys WHERE is_disabled=1 OR is_not_trusted=1)
        OR EXISTS (SELECT 1 FROM sys.check_constraints WHERE is_disabled=1 OR is_not_trusted=1)
         THROW 51729,N'Hậu kiểm migration history, schema hoặc constraint thất bại.',1;
 
     COMMIT TRANSACTION;
-    SELECT DB_NAME() AS DatabaseName, @BeforeTotal AS MigrationsBefore, 14 AS MigrationsAfter;
+    SELECT DB_NAME() AS DatabaseName, @BeforeTotal AS MigrationsBefore, 15 AS MigrationsAfter;
 END TRY
 BEGIN CATCH
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;

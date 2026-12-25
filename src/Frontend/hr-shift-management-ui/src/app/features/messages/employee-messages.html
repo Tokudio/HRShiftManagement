@@ -54,7 +54,60 @@
                 </span>
                 <time class="msg-time">{{ formatTime(msg.sentAtUtc) }}</time>
               </div>
-              <div class="msg-content">{{ msg.content }}</div>
+              @if (msg.content) {
+                <div class="msg-content">{{ msg.content }}</div>
+              }
+              @if (msg.attachment; as att) {
+                <div class="msg-attachment" [class.has-text]="!!msg.content">
+                  @if (att.isImage) {
+                    @if (imageUrls()[msg.id]; as imgUrl) {
+                      <button
+                        type="button"
+                        class="img-thumb-btn"
+                        (click)="openLightbox(msg)"
+                        [attr.aria-label]="'Xem ảnh ' + att.originalFileName">
+                        <img
+                          class="msg-image-thumb"
+                          [src]="imgUrl"
+                          [alt]="att.originalFileName" />
+                      </button>
+                      <div class="img-caption">
+                        <span class="att-name" [title]="att.originalFileName">{{ att.originalFileName }}</span>
+                        <button
+                          type="button"
+                          class="att-link-btn"
+                          (click)="downloadAttachment(msg)"
+                          [disabled]="downloadingId() === msg.id">
+                          {{ downloadingId() === msg.id ? 'Đang tải...' : 'Tải xuống' }}
+                        </button>
+                      </div>
+                    } @else if (failedImages()[msg.id]) {
+                      <div class="img-fallback">
+                        <span>Không thể hiển thị ảnh</span>
+                        <button type="button" class="att-link-btn" (click)="retryImageLoad(msg)">Thử lại</button>
+                        <button type="button" class="att-link-btn" (click)="downloadAttachment(msg)">Tải xuống</button>
+                      </div>
+                    } @else {
+                      <div class="img-loading">Đang tải hình ảnh...</div>
+                    }
+                  } @else {
+                    <div class="file-card" [class.mine]="msg.isMine">
+                      <span class="file-badge" aria-hidden="true">{{ fileBadge(att.originalFileName) }}</span>
+                      <div class="file-info">
+                        <span class="file-name" [title]="att.originalFileName">{{ att.originalFileName }}</span>
+                        <small class="file-size">{{ formatSize(att.fileSizeBytes) }}</small>
+                      </div>
+                      <button
+                        type="button"
+                        class="file-download-btn"
+                        (click)="downloadAttachment(msg)"
+                        [disabled]="downloadingId() === msg.id">
+                        {{ downloadingId() === msg.id ? 'Đang tải...' : 'Tải xuống' }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
             </div>
           </article>
         }
@@ -72,6 +125,38 @@
     }
 
     <form class="chat-composer" (ngSubmit)="sendMessage()">
+      <input
+        #fileInput
+        type="file"
+        class="sr-only"
+        [accept]="acceptedExtensions"
+        (change)="onFileSelected($event)" />
+
+      @if (selectedFile(); as file) {
+        <div class="attachment-preview-bar">
+          @if (selectedIsImage() && selectedPreviewUrl()) {
+            <img
+              class="preview-thumb"
+              [src]="selectedPreviewUrl()"
+              [alt]="file.name" />
+          } @else {
+            <span class="preview-file-badge" aria-hidden="true">{{ fileBadge(file.name) }}</span>
+          }
+          <div class="preview-meta">
+            <strong class="preview-name" [title]="file.name">{{ file.name }}</strong>
+            <small>{{ formatSize(file.size) }}</small>
+          </div>
+          <button
+            type="button"
+            class="preview-remove-btn"
+            aria-label="Bỏ chọn tệp đính kèm"
+            (click)="clearSelectedFile()"
+            [disabled]="sending()">
+            ×
+          </button>
+        </div>
+      }
+
       <label class="sr-only" for="employee-message-input">Nội dung tin nhắn</label>
       <textarea
         id="employee-message-input"
@@ -84,15 +169,69 @@
         [disabled]="sending()">
       </textarea>
       <div class="composer-actions">
-        <span class="char-count">{{ draftContent.length }} / 5000</span>
+        <div class="composer-left">
+          <button
+            type="button"
+            class="btn-attach"
+            (click)="triggerFilePicker()"
+            [disabled]="sending()"
+            title="Đính kèm hình ảnh hoặc tài liệu (tối đa 10 MB)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+            </svg>
+            <span>Đính kèm</span>
+          </button>
+          <span class="char-count">{{ draftContent.length }} / 5000</span>
+        </div>
         <button
           type="submit"
           class="btn-primary"
-          [disabled]="sending() || !draftContent.trim()">
-          {{ sending() ? 'Đang gửi...' : 'Gửi tin nhắn' }}
+          [disabled]="!canSend()">
+          {{ sending() ? (selectedFile() ? 'Đang tải lên...' : 'Đang gửi...') : 'Gửi tin nhắn' }}
         </button>
       </div>
     </form>
   </div>
+
+  @if (lightboxMessage(); as lb) {
+    <div
+      class="lightbox-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Xem hình ảnh đính kèm"
+      (click)="closeLightbox()">
+      <div class="lightbox-dialog" (click)="$event.stopPropagation()">
+        <div class="lightbox-header">
+          <div class="lightbox-title">
+            <strong>{{ lb.attachment?.originalFileName }}</strong>
+            @if (lb.attachment) {
+              <small>{{ formatSize(lb.attachment.fileSizeBytes) }}</small>
+            }
+          </div>
+          <div class="lightbox-actions">
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="downloadAttachment(lb)"
+              [disabled]="downloadingId() === lb.id">
+              {{ downloadingId() === lb.id ? 'Đang tải...' : 'Tải xuống' }}
+            </button>
+            <button
+              type="button"
+              class="lightbox-close-btn"
+              aria-label="Đóng xem ảnh"
+              (click)="closeLightbox()">
+              ×
+            </button>
+          </div>
+        </div>
+        <div class="lightbox-body">
+          @if (imageUrls()[lb.id]; as fullImg) {
+            <img [src]="fullImg" [alt]="lb.attachment?.originalFileName || 'Hình ảnh đính kèm'" />
+          }
+        </div>
+      </div>
+    </div>
+  }
 </section>
 

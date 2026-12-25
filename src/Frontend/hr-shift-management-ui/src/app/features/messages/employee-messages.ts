@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   Component,
   ElementRef,
+  HostListener,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -9,7 +10,14 @@ import {
   signal
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageItemResponse } from '../../core/models/messaging.model';
+import {
+  MESSAGE_ATTACHMENT_ACCEPT,
+  MessageItemResponse,
+  formatAttachmentSize,
+  getAttachmentBadgeLabel,
+  isImageAttachmentFile,
+  validateMessageAttachmentFile
+} from '../../core/models/messaging.model';
 import { MessagingService } from '../../core/services/messaging.service';
 
 @Component({
@@ -24,10 +32,16 @@ export class EmployeeMessages implements OnInit, OnDestroy {
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private isPollingInFlight = false;
   private destroyed = false;
+  private readonly loadingImages = new Set<string>();
+  private readonly createdObjectUrls = new Map<string, string>();
 
   @ViewChild('messageScrollContainer')
   private messageScrollContainer?: ElementRef<HTMLDivElement>;
 
+  @ViewChild('fileInput')
+  private fileInput?: ElementRef<HTMLInputElement>;
+
+  readonly acceptedExtensions = MESSAGE_ATTACHMENT_ACCEPT;
   readonly messages = signal<MessageItemResponse[]>([]);
   readonly conversationId = signal<string | null>(null);
   readonly loading = signal(true);
@@ -37,6 +51,14 @@ export class EmployeeMessages implements OnInit, OnDestroy {
   readonly hasPreviousPage = signal(false);
   readonly currentPage = signal(1);
   readonly pageSize = 50;
+
+  readonly selectedFile = signal<File | null>(null);
+  readonly selectedPreviewUrl = signal<string | null>(null);
+  readonly selectedIsImage = signal(false);
+  readonly imageUrls = signal<Record<string, string>>({});
+  readonly failedImages = signal<Record<string, boolean>>({});
+  readonly downloadingId = signal<string | null>(null);
+  readonly lightboxMessage = signal<MessageItemResponse | null>(null);
 
   draftContent = '';
 
@@ -58,6 +80,15 @@ export class EmployeeMessages implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.stopPolling();
+    this.revokeSelectedPreview();
+    this.revokeAllMessageImages();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.lightboxMessage()) {
+      this.closeLightbox();
+    }
   }
 
   loadInitialMessages(): void {
@@ -72,6 +103,7 @@ export class EmployeeMessages implements OnInit, OnDestroy {
         this.currentPage.set(res.page);
         this.hasPreviousPage.set(res.hasPreviousPage);
         this.loading.set(false);
+        this.ensureImagePreviews(res.items);
         this.scrollToBottom();
       },
       error: () => {
@@ -90,6 +122,40 @@ export class EmployeeMessages implements OnInit, OnDestroy {
     this.pollNewMessages();
   }
 
+  triggerFilePicker(): void {
+    if (this.sending()) return;
+    this.fileInput?.nativeElement.click();
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+
+    if (!file) return;
+
+    const validationError = validateMessageAttachmentFile(file);
+    if (validationError) {
+      this.feedback.set({ type: 'error', text: validationError });
+      return;
+    }
+
+    this.revokeSelectedPreview();
+    this.selectedFile.set(file);
+    const isImage = isImageAttachmentFile(file);
+    this.selectedIsImage.set(isImage);
+    if (isImage) {
+      this.selectedPreviewUrl.set(URL.createObjectURL(file));
+    }
+    this.feedback.set(null);
+  }
+
+  clearSelectedFile(): void {
+    this.revokeSelectedPreview();
+    this.selectedFile.set(null);
+    this.selectedIsImage.set(false);
+  }
+
   onKeyDown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -97,28 +163,42 @@ export class EmployeeMessages implements OnInit, OnDestroy {
     }
   }
 
+  canSend(): boolean {
+    return !this.sending() && (!!this.draftContent.trim() || !!this.selectedFile());
+  }
+
   sendMessage(): void {
     if (this.sending()) return;
 
     const trimmed = this.draftContent.trim();
-    if (!trimmed) {
-      this.feedback.set({ type: 'error', text: 'Vui lòng nhập nội dung tin nhắn.' });
+    const file = this.selectedFile();
+
+    if (!trimmed && !file) {
+      this.feedback.set({ type: 'error', text: 'Vui lòng nhập nội dung tin nhắn hoặc chọn tệp đính kèm.' });
       return;
     }
     if (trimmed.length > 5000) {
       this.feedback.set({ type: 'error', text: 'Tin nhắn không được vượt quá 5000 ký tự.' });
       return;
     }
+    if (file) {
+      const validationError = validateMessageAttachmentFile(file);
+      if (validationError) {
+        this.feedback.set({ type: 'error', text: validationError });
+        return;
+      }
+    }
 
     this.sending.set(true);
     this.feedback.set(null);
 
-    this.messagingService.sendEmployeeMessage(trimmed).subscribe({
+    this.messagingService.sendEmployeeMessage(trimmed, file).subscribe({
       next: (created) => {
         if (this.destroyed) return;
         this.conversationId.set(created.conversationId);
         this.appendUniqueMessages([created]);
         this.draftContent = '';
+        this.clearSelectedFile();
         this.sending.set(false);
         this.feedback.set({ type: 'success', text: 'Đã gửi tin nhắn thành công.' });
         this.scrollToBottom();
@@ -130,6 +210,57 @@ export class EmployeeMessages implements OnInit, OnDestroy {
         this.feedback.set({ type: 'error', text: msg });
       }
     });
+  }
+
+  openLightbox(msg: MessageItemResponse): void {
+    if (!msg.attachment?.isImage || !this.imageUrls()[msg.id]) return;
+    this.lightboxMessage.set(msg);
+  }
+
+  closeLightbox(): void {
+    this.lightboxMessage.set(null);
+  }
+
+  retryImageLoad(msg: MessageItemResponse): void {
+    if (!msg.attachment?.isImage) return;
+    const nextFailed = { ...this.failedImages() };
+    delete nextFailed[msg.id];
+    this.failedImages.set(nextFailed);
+    this.loadMessageImage(msg.id);
+  }
+
+  downloadAttachment(msg: MessageItemResponse): void {
+    if (!msg.attachment || this.downloadingId() === msg.id) return;
+    this.downloadingId.set(msg.id);
+
+    this.messagingService.getAttachmentBlob(msg.id, true).subscribe({
+      next: (blob) => {
+        if (this.destroyed) return;
+        this.downloadingId.set(null);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = msg.attachment?.originalFileName || 'tep-dinh-kem';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: (err) => {
+        if (this.destroyed) return;
+        this.downloadingId.set(null);
+        const msgText = err?.error?.message || 'Không thể tải xuống tệp đính kèm. Vui lòng thử lại.';
+        this.feedback.set({ type: 'error', text: msgText });
+      }
+    });
+  }
+
+  formatSize(bytes: number): string {
+    return formatAttachmentSize(bytes);
+  }
+
+  fileBadge(fileName: string): string {
+    return getAttachmentBadgeLabel(fileName);
   }
 
   formatTime(isoUtc: string): string {
@@ -187,7 +318,53 @@ export class EmployeeMessages implements OnInit, OnDestroy {
     const toAdd = incoming.filter((m) => !existingIds.has(m.id));
     if (toAdd.length > 0) {
       this.messages.set([...current, ...toAdd]);
+      this.ensureImagePreviews(toAdd);
     }
+  }
+
+  private ensureImagePreviews(items: MessageItemResponse[]): void {
+    for (const item of items) {
+      if (item.attachment?.isImage) {
+        this.loadMessageImage(item.id);
+      }
+    }
+  }
+
+  private loadMessageImage(messageId: string): void {
+    if (this.createdObjectUrls.has(messageId) || this.loadingImages.has(messageId)) {
+      return;
+    }
+
+    this.loadingImages.add(messageId);
+    this.messagingService.getAttachmentBlob(messageId, false).subscribe({
+      next: (blob) => {
+        this.loadingImages.delete(messageId);
+        if (this.destroyed) return;
+        const objectUrl = URL.createObjectURL(blob);
+        this.createdObjectUrls.set(messageId, objectUrl);
+        this.imageUrls.set({ ...this.imageUrls(), [messageId]: objectUrl });
+      },
+      error: () => {
+        this.loadingImages.delete(messageId);
+        if (this.destroyed) return;
+        this.failedImages.set({ ...this.failedImages(), [messageId]: true });
+      }
+    });
+  }
+
+  private revokeSelectedPreview(): void {
+    const preview = this.selectedPreviewUrl();
+    if (preview) {
+      URL.revokeObjectURL(preview);
+      this.selectedPreviewUrl.set(null);
+    }
+  }
+
+  private revokeAllMessageImages(): void {
+    for (const url of this.createdObjectUrls.values()) {
+      URL.revokeObjectURL(url);
+    }
+    this.createdObjectUrls.clear();
   }
 
   private scrollToBottom(): void {

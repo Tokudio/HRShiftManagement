@@ -46,7 +46,22 @@ export class MessagingService {
     );
   }
 
-  sendEmployeeMessage(content: string): Observable<MessageItemResponse> {
+  sendEmployeeMessage(
+    content: string,
+    file?: File | null
+  ): Observable<MessageItemResponse> {
+    if (file) {
+      const formData = new FormData();
+      if (content) {
+        formData.append('content', content);
+      }
+      formData.append('file', file, file.name);
+      return this.http.post<MessageItemResponse>(
+        `${this.employeeApiUrl}/my-conversation/messages`,
+        formData
+      );
+    }
+
     return this.http.post<MessageItemResponse>(
       `${this.employeeApiUrl}/my-conversation/messages`,
       { content }
@@ -99,12 +114,37 @@ export class MessagingService {
 
   sendAdminMessage(
     conversationId: string,
-    content: string
+    content: string,
+    file?: File | null
   ): Observable<MessageItemResponse> {
+    if (file) {
+      const formData = new FormData();
+      if (content) {
+        formData.append('content', content);
+      }
+      formData.append('file', file, file.name);
+      return this.http.post<MessageItemResponse>(
+        `${this.adminApiUrl}/${conversationId}/messages`,
+        formData
+      );
+    }
+
     return this.http.post<MessageItemResponse>(
       `${this.adminApiUrl}/${conversationId}/messages`,
       { content }
     );
+  }
+
+  getAttachmentBlob(messageId: string, download = false): Observable<Blob> {
+    let params = new HttpParams();
+    if (download) {
+      params = params.set('download', 'true');
+    }
+
+    return this.http.get(`${this.employeeApiUrl}/${messageId}/attachment`, {
+      params,
+      responseType: 'blob'
+    });
   }
 }
 

@@ -15,13 +15,16 @@ public sealed class MessageConfiguration(bool isSqlServer) : IEntityTypeConfigur
             table.HasCheckConstraint(
                 "CK_Messages_Content_NotEmpty",
                 isSqlServer
-                    ? "LEN(LTRIM(RTRIM([Content]))) > 0"
-                    : "LENGTH(TRIM([Content])) > 0");
+                    ? "(LEN(LTRIM(RTRIM([Content]))) > 0 OR [StoredFileName] IS NOT NULL)"
+                    : "(LENGTH(TRIM([Content])) > 0 OR [StoredFileName] IS NOT NULL)");
             table.HasCheckConstraint(
                 "CK_Messages_Content_Length",
                 isSqlServer
                     ? "LEN([Content]) <= 5000"
                     : "LENGTH([Content]) <= 5000");
+            table.HasCheckConstraint(
+                "CK_Messages_Attachment_Integrity",
+                "([StoredFileName] IS NULL AND [OriginalFileName] IS NULL AND [ContentType] IS NULL AND [FileSizeBytes] IS NULL AND [IsImage] IS NULL) OR ([StoredFileName] IS NOT NULL AND [OriginalFileName] IS NOT NULL AND [ContentType] IS NOT NULL AND [FileSizeBytes] > 0 AND [FileSizeBytes] <= 10485760 AND [IsImage] IS NOT NULL)");
         });
 
         builder.HasKey(m => m.Id);
@@ -29,6 +32,19 @@ public sealed class MessageConfiguration(bool isSqlServer) : IEntityTypeConfigur
         builder.Property(m => m.Content)
             .IsRequired()
             .HasMaxLength(Message.ContentMaxLength);
+
+        builder.Property(m => m.OriginalFileName)
+            .HasMaxLength(Message.OriginalFileNameMaxLength);
+
+        builder.Property(m => m.StoredFileName)
+            .HasMaxLength(Message.StoredFileNameMaxLength);
+
+        builder.Property(m => m.ContentType)
+            .HasMaxLength(Message.ContentTypeMaxLength);
+
+        builder.Property(m => m.FileSizeBytes);
+        builder.Property(m => m.IsImage);
+        builder.Ignore(m => m.HasAttachment);
 
         builder.Property(m => m.SentAtUtc).HasPrecision(7).IsRequired();
         builder.Property(m => m.CreatedAt).HasPrecision(7).IsRequired();

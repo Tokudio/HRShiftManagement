@@ -3,7 +3,7 @@ using HRShiftManagement.Domain.Common;
 namespace HRShiftManagement.Domain.Entities;
 
 /// <summary>
-/// Cuộc hội thoại hỗ trợ 1-1 giữa một nhân viên (Employee) và bộ phận HR/Admin.
+/// Cuộc hội thoại hỗ trợ 1-1 giữa một nhân viên (Employee) và bộ phận Quản lý / Admin.
 /// </summary>
 public sealed class Conversation : BaseEntity
 {

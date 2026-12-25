@@ -68,6 +68,7 @@ public static class InfrastructureServiceRegistration
         services.AddScoped<IPayrollService, PayrollService>();
         services.AddScoped<IAchievementService, AchievementService>();
         services.AddSingleton<IBadgeImageStore, BadgeImageStore>();
+        services.AddSingleton<IMessageAttachmentStore, MessageAttachmentStore>();
         services.AddScoped<IMessagingService, MessagingService>();
 
         return services;
