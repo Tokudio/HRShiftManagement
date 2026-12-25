@@ -185,7 +185,7 @@ public sealed class SalaryRateService(
 
         var effectivePeriod = request.EffectiveYear * 12 + request.EffectiveMonth;
         if (await db.PayrollItems.AnyAsync(i => i.UserId == request.UserId &&
-            i.Payroll.Year * 12 + i.Payroll.Month >= effectivePeriod &&
+            (i.Payroll.ToDate.Year * 12 + i.Payroll.ToDate.Month) >= effectivePeriod &&
             (i.EffectiveYearSnapshot == null ||
              i.EffectiveYearSnapshot * 12 + i.EffectiveMonthSnapshot < effectivePeriod), ct))
             throw new PayrollRuleException("SalaryRateAlreadyUsed", "Mức lương hồi tố sẽ thay đổi đơn giá của kỳ đã xác nhận.");

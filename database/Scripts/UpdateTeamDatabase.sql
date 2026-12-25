@@ -1,5 +1,5 @@
 -- SQL tổng hợp độc lập. Điền đúng instance/database và chạy toàn bộ file sau khi xác minh backup.
--- Hỗ trợ prefix #3 đến #14 của chuỗi 9.0.2 (có hoặc chưa có 20261214014107_AddInternalNewsTables) để đồng bộ đủ 15 migration. Nếu một bước lỗi, rollback cả đợt.
+-- Hỗ trợ prefix #3 đến #15 của chuỗi 9.0.2 (có hoặc chưa có 20261214014107_AddInternalNewsTables) để đồng bộ đủ 16 migration. Nếu một bước lỗi, rollback cả đợt.
 -- Các batch bên dưới lấy từ script từng migration, dùng chung transaction của script tổng hợp.
 DECLARE @ExpectedInstance sysname = NULL;
 DECLARE @ExpectedDatabase sysname = NULL;
@@ -57,7 +57,8 @@ BEGIN TRY
         (11, N'20261215012725_AddEmployeeAchievements'),
         (12, N'20261221022409_AddEmployeeAdminMessaging'),
         (13, N'20261223143320_AddShiftChangeRequestReview'),
-        (14, N'20261225145830_AddMessageAttachments');
+        (14, N'20261225145830_AddMessageAttachments'),
+        (15, N'20261225161730_UpdateAttendanceAndPayrollWorkflow');
     DECLARE @HasInternalNews bit = CASE WHEN EXISTS (
         SELECT 1 FROM dbo.__EFMigrationsHistory
         WHERE MigrationId = @InternalNewsMigration AND ProductVersion = N'9.0.2'
@@ -67,7 +68,7 @@ BEGIN TRY
         SELECT COUNT(*) FROM dbo.__EFMigrationsHistory
         WHERE MigrationId <> @InternalNewsMigration
     );
-    IF @Before NOT BETWEEN 3 AND 14
+    IF @Before NOT BETWEEN 3 AND 15
        OR EXISTS (SELECT Id FROM @TeamMigrations WHERE Step<=@Before
                  EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory h
@@ -93,7 +94,8 @@ BEGIN TRY
         (N'Badges', 11),
         (N'EmployeeBadges', 11),
         (N'Conversations', 12),
-        (N'Messages', 12);
+        (N'Messages', 12),
+        (N'PayrollShiftEntries', 15);
     IF EXISTS (
         SELECT 1 FROM @TeamTables
         WHERE (Introduced<=@Before AND OBJECT_ID(N'dbo.'+Name,N'U') IS NULL)
@@ -2863,12 +2865,143 @@ END CATCH;';
             VALUES (N'20261225145830_AddMessageAttachments', N'9.0.2');
     END;
 
-    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>15
+    -- UpdateAttendanceAndPayrollWorkflow (#15 - 20261225161730_UpdateAttendanceAndPayrollWorkflow)
+    IF @Before < 15
+    BEGIN
+        IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Payrolls', N'U') AND name = N'IX_Payrolls_Year_Month')
+            DROP INDEX [IX_Payrolls_Year_Month] ON [dbo].[Payrolls];
+
+        IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.Payrolls', N'U') AND name = N'CK_Payrolls_Period')
+            ALTER TABLE [dbo].[Payrolls] DROP CONSTRAINT [CK_Payrolls_Period];
+
+        IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.PayrollItems', N'U') AND name = N'CK_PayrollItems_Rate')
+            ALTER TABLE [dbo].[PayrollItems] DROP CONSTRAINT [CK_PayrollItems_Rate];
+
+        IF COL_LENGTH(N'dbo.Payrolls', N'FromDate') IS NULL
+            ALTER TABLE [dbo].[Payrolls] ADD [FromDate] date NOT NULL CONSTRAINT [DF_Payrolls_FromDate_Tmp] DEFAULT ('0001-01-01');
+
+        IF COL_LENGTH(N'dbo.Payrolls', N'ToDate') IS NULL
+            ALTER TABLE [dbo].[Payrolls] ADD [ToDate] date NOT NULL CONSTRAINT [DF_Payrolls_ToDate_Tmp] DEFAULT ('0001-01-01');
+
+        EXEC sys.sp_executesql N'UPDATE [dbo].[Payrolls] SET [FromDate] = [PeriodStart], [ToDate] = DATEADD(day, -1, [PeriodEndExclusive]) WHERE [FromDate] = ''0001-01-01'';';
+
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Payrolls', N'U') AND name = N'IX_Payrolls_FromDate_ToDate_ConfirmedAtUtc')
+            CREATE INDEX [IX_Payrolls_FromDate_ToDate_ConfirmedAtUtc]
+                ON [dbo].[Payrolls] ([FromDate] DESC, [ToDate] DESC, [ConfirmedAtUtc] DESC);
+
+        ALTER TABLE [dbo].[Payrolls] WITH CHECK
+            ADD CONSTRAINT [CK_Payrolls_Period]
+            CHECK ([Year] BETWEEN 2000 AND 2100 AND [Month] BETWEEN 1 AND 12 AND [FromDate] <= [ToDate] AND [PeriodEndExclusive] > [PeriodStart]);
+
+        ALTER TABLE [dbo].[PayrollItems] WITH CHECK
+            ADD CONSTRAINT [CK_PayrollItems_Rate]
+            CHECK (([SalaryRateId] IS NULL AND [HourlyRateSnapshot] IS NULL AND [EffectiveYearSnapshot] IS NULL AND [EffectiveMonthSnapshot] IS NULL AND [TotalWorkingMinutes] = 0 AND CAST([TotalSalary] AS decimal(18,0)) = 0) OR ([SalaryRateId] IS NOT NULL AND [HourlyRateSnapshot] IS NOT NULL AND CAST([HourlyRateSnapshot] AS decimal(18,2)) > 0 AND [EffectiveYearSnapshot] IS NOT NULL AND [EffectiveYearSnapshot] BETWEEN 2000 AND 2100 AND [EffectiveMonthSnapshot] IS NOT NULL AND [EffectiveMonthSnapshot] BETWEEN 1 AND 12));
+
+        IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Attendances', N'U') AND name = N'IX_Attendances_UserId_Open')
+            DROP INDEX [IX_Attendances_UserId_Open] ON [dbo].[Attendances];
+
+        IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Attendances', N'U') AND name = N'IX_Attendances_UserId_CheckedInAtUtc_Id')
+            DROP INDEX [IX_Attendances_UserId_CheckedInAtUtc_Id] ON [dbo].[Attendances];
+
+        IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.Attendances', N'U') AND name = N'CK_Attendances_CheckedOutAt')
+            ALTER TABLE [dbo].[Attendances] DROP CONSTRAINT [CK_Attendances_CheckedOutAt];
+
+        IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.Attendances', N'U') AND name = N'CK_Attendances_CheckOutState')
+            ALTER TABLE [dbo].[Attendances] DROP CONSTRAINT [CK_Attendances_CheckOutState];
+
+        ALTER TABLE [dbo].[Attendances] ALTER COLUMN [CheckedInAtUtc] datetime2(7) NULL;
+
+        IF COL_LENGTH(N'dbo.Attendances', N'AdjustmentStatus') IS NULL
+            ALTER TABLE [dbo].[Attendances] ADD [AdjustmentStatus] nvarchar(32) NOT NULL DEFAULT (N'None');
+
+        IF COL_LENGTH(N'dbo.Attendances', N'IsPaidLeave') IS NULL
+            ALTER TABLE [dbo].[Attendances] ADD [IsPaidLeave] bit NOT NULL DEFAULT (CAST(0 AS bit));
+
+        IF COL_LENGTH(N'dbo.Attendances', N'AdjustmentReason') IS NULL
+            ALTER TABLE [dbo].[Attendances] ADD [AdjustmentReason] nvarchar(1000) NULL;
+
+        IF COL_LENGTH(N'dbo.Attendances', N'AdjustedByUserId') IS NULL
+            ALTER TABLE [dbo].[Attendances] ADD [AdjustedByUserId] uniqueidentifier NULL;
+
+        IF COL_LENGTH(N'dbo.Attendances', N'AdjustedAtUtc') IS NULL
+            ALTER TABLE [dbo].[Attendances] ADD [AdjustedAtUtc] datetime2(7) NULL;
+
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Attendances', N'U') AND name = N'IX_Attendances_UserId_CheckedInAtUtc_Id')
+            CREATE INDEX [IX_Attendances_UserId_CheckedInAtUtc_Id]
+                ON [dbo].[Attendances] ([UserId], [CheckedInAtUtc] DESC, [Id] DESC);
+
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Attendances', N'U') AND name = N'IX_Attendances_UserId_Open')
+            CREATE UNIQUE INDEX [IX_Attendances_UserId_Open]
+                ON [dbo].[Attendances] ([UserId]) WHERE ([CheckedInAtUtc] IS NOT NULL AND [CheckedOutAtUtc] IS NULL);
+
+        IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.Attendances', N'U') AND name = N'CK_Attendances_AdjustmentStatus')
+            ALTER TABLE [dbo].[Attendances] WITH CHECK
+                ADD CONSTRAINT [CK_Attendances_AdjustmentStatus]
+                CHECK ([AdjustmentStatus] IN ('None', 'ManualAdjusted', 'ExcusedAbsence', 'UnexcusedAbsence', 'Cancelled'));
+
+        ALTER TABLE [dbo].[Attendances] WITH CHECK
+            ADD CONSTRAINT [CK_Attendances_CheckedOutAt]
+            CHECK ([CheckedOutAtUtc] IS NULL OR ([CheckedInAtUtc] IS NOT NULL AND [CheckedOutAtUtc] >= [CheckedInAtUtc]));
+
+        ALTER TABLE [dbo].[Attendances] WITH CHECK
+            ADD CONSTRAINT [CK_Attendances_CheckOutState]
+            CHECK (([CheckedOutAtUtc] IS NULL AND [ActualWorkingMinutes] IS NULL) OR ([CheckedOutAtUtc] IS NOT NULL AND [CheckedInAtUtc] IS NOT NULL AND [ActualWorkingMinutes] IS NOT NULL));
+
+        IF OBJECT_ID(N'dbo.PayrollShiftEntries', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [dbo].[PayrollShiftEntries] (
+                [Id] uniqueidentifier NOT NULL,
+                [PayrollId] uniqueidentifier NOT NULL,
+                [PayrollItemId] uniqueidentifier NOT NULL,
+                [UserId] uniqueidentifier NOT NULL,
+                [OriginalShiftAssignmentId] uniqueidentifier NOT NULL,
+                [AttendanceId] uniqueidentifier NULL,
+                [WorkDate] date NOT NULL,
+                [ValidWorkingMinutes] int NOT NULL,
+                [RoundedHours] decimal(10,2) NOT NULL,
+                [HourlyRate] decimal(18,2) NOT NULL,
+                [Amount] decimal(18,0) NOT NULL,
+                [AttendanceStatus] nvarchar(32) NOT NULL,
+                CONSTRAINT [PK_PayrollShiftEntries] PRIMARY KEY ([Id]),
+                CONSTRAINT [CK_PayrollShiftEntries_Values] CHECK ([ValidWorkingMinutes] >= 0 AND CAST([RoundedHours] AS decimal(10,2)) >= 0 AND CAST([HourlyRate] AS decimal(18,2)) >= 0 AND CAST([Amount] AS decimal(18,0)) >= 0),
+                CONSTRAINT [FK_PayrollShiftEntries_PayrollItems_PayrollItemId] FOREIGN KEY ([PayrollItemId]) REFERENCES [dbo].[PayrollItems] ([Id]),
+                CONSTRAINT [FK_PayrollShiftEntries_Payrolls_PayrollId] FOREIGN KEY ([PayrollId]) REFERENCES [dbo].[Payrolls] ([Id]),
+                CONSTRAINT [FK_PayrollShiftEntries_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [dbo].[Users] ([Id])
+            );
+        END;
+
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PayrollShiftEntries', N'U') AND name = N'IX_PayrollShiftEntries_OriginalShiftAssignmentId')
+            CREATE UNIQUE INDEX [IX_PayrollShiftEntries_OriginalShiftAssignmentId]
+                ON [dbo].[PayrollShiftEntries] ([OriginalShiftAssignmentId]);
+
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PayrollShiftEntries', N'U') AND name = N'IX_PayrollShiftEntries_PayrollId_UserId')
+            CREATE INDEX [IX_PayrollShiftEntries_PayrollId_UserId]
+                ON [dbo].[PayrollShiftEntries] ([PayrollId], [UserId]);
+
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PayrollShiftEntries', N'U') AND name = N'IX_PayrollShiftEntries_PayrollItemId')
+            CREATE INDEX [IX_PayrollShiftEntries_PayrollItemId]
+                ON [dbo].[PayrollShiftEntries] ([PayrollItemId]);
+
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.PayrollShiftEntries', N'U') AND name = N'IX_PayrollShiftEntries_UserId')
+            CREATE INDEX [IX_PayrollShiftEntries_UserId]
+                ON [dbo].[PayrollShiftEntries] ([UserId]);
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId = N'20261225161730_UpdateAttendanceAndPayrollWorkflow')
+            INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion)
+            VALUES (N'20261225161730_UpdateAttendanceAndPayrollWorkflow', N'9.0.2');
+    END;
+
+    IF (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory)<>16
        OR EXISTS (SELECT Id FROM @TeamMigrations EXCEPT SELECT MigrationId FROM dbo.__EFMigrationsHistory WHERE ProductVersion=N'9.0.2')
        OR NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId=@InternalNewsMigration AND ProductVersion=N'9.0.2')
        OR EXISTS (SELECT 1 FROM @TeamTables WHERE OBJECT_ID(N'dbo.'+Name,N'U') IS NULL)
        OR OBJECT_ID(N'dbo.InternalPosts', N'U') IS NULL
        OR OBJECT_ID(N'dbo.InternalPostLikes', N'U') IS NULL
+       OR OBJECT_ID(N'dbo.PayrollShiftEntries', N'U') IS NULL
+       OR COL_LENGTH(N'dbo.Payrolls', N'FromDate') IS NULL
+       OR COL_LENGTH(N'dbo.Payrolls', N'ToDate') IS NULL
+       OR COL_LENGTH(N'dbo.Attendances', N'AdjustmentStatus') IS NULL
+       OR COL_LENGTH(N'dbo.Attendances', N'IsPaidLeave') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'RejectionReason') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedAtUtc') IS NULL
        OR COL_LENGTH(N'dbo.ShiftChangeRequests', N'ReviewedByUserId') IS NULL
@@ -2883,7 +3016,7 @@ END CATCH;';
         THROW 51729,N'Hậu kiểm migration history, schema hoặc constraint thất bại.',1;
 
     COMMIT TRANSACTION;
-    SELECT DB_NAME() AS DatabaseName, @BeforeTotal AS MigrationsBefore, 15 AS MigrationsAfter;
+    SELECT DB_NAME() AS DatabaseName, @BeforeTotal AS MigrationsBefore, 16 AS MigrationsAfter;
 END TRY
 BEGIN CATCH
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;

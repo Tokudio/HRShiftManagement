@@ -13,9 +13,13 @@ public sealed partial class PayrollService
 {
     public async Task<PayrollSummary> ConfirmAsync(ConfirmPayrollRequest request, Guid managerId, CancellationToken ct)
     {
-        var start = ValidatePeriod(request.Year, request.Month);
+        ValidateDateRange(request.FromDate, request.ToDate);
         if (request.PreviewHash is not { Length: 64 } || !request.PreviewHash.All(Uri.IsHexDigit))
             throw new PayrollRuleException("PayrollInvalidHash", "PreviewHash phải có 64 ký tự hex.", 400);
+
+        var todayVn = ShiftScheduleTime.GetLocalDate(timeProvider.GetUtcNow());
+        if (request.FromDate > todayVn)
+            throw new PayrollRuleException("PayrollFuturePeriod", "Không thể xác nhận kỳ lương ở tương lai.", 400);
 
         try
         {
@@ -23,42 +27,76 @@ public sealed partial class PayrollService
             await PayrollWriteLock.AcquireAsync(db, ct);
             if (!await db.Users.AsNoTracking().AnyAsync(u => u.Id == managerId &&
                     u.Role == UserRole.Manager && u.Status == UserStatus.Active, ct))
-                throw new PayrollRuleException("PayrollInvalidManager", "Phiên Manager không còn hợp lệ.", 401);
-            if (ShiftScheduleTime.GetLocalDate(timeProvider.GetUtcNow()) < start.AddMonths(1))
-                throw new PayrollRuleException("PayrollPeriodNotClosed", "Kỳ lương chưa kết thúc.");
-            if (await ConfirmedIdAsync(request.Year, request.Month, ct) is not null)
-                throw DuplicatePeriod();
+                throw new PayrollRuleException("PayrollInvalidManager", "Phiên Quản lý không còn hợp lệ.", 401);
 
-            var preview = await CalculateAsync(start, ct);
+            var preview = await CalculateAsync(request.FromDate, request.ToDate, ct);
             if (preview.HasBlockingWarnings)
-                throw new PayrollRuleException("PayrollHasBlockingWarnings", "Kỳ lương còn điều kiện cần xử lý. Hãy kiểm tra Preview.");
+                throw new PayrollRuleException("PayrollHasBlockingWarnings", "Kỳ lương còn điều kiện cần xử lý. Hãy kiểm tra bảng lương tạm tính.");
             if (!string.Equals(preview.PreviewHash, request.PreviewHash, StringComparison.OrdinalIgnoreCase))
-                throw new PayrollRuleException("PayrollPreviewChanged", "Dữ liệu đã thay đổi. Hãy tải lại Preview.");
+                throw new PayrollRuleException("PayrollPreviewChanged", "Dữ liệu đã thay đổi. Hãy tải lại bảng lương tạm tính.");
 
             var payrollId = Guid.NewGuid();
-            var items = preview.Employees.Select(row => new PayrollItem
+            var items = new List<PayrollItem>(preview.Employees.Count);
+            var shiftEntries = new List<PayrollShiftEntry>();
+
+            foreach (var row in preview.Employees)
             {
-                Id = Guid.NewGuid(),
-                PayrollId = payrollId,
-                UserId = row.EmployeeId,
-                EmployeeCodeSnapshot = row.EmployeeCode!,
-                FullNameSnapshot = row.EmployeeName,
-                SalaryRateId = row.EffectiveRate?.Id,
-                HourlyRateSnapshot = row.EffectiveRate?.HourlyRate,
-                EffectiveYearSnapshot = row.EffectiveRate?.EffectiveYear,
-                EffectiveMonthSnapshot = row.EffectiveRate?.EffectiveMonth,
-                TotalWorkingMinutes = row.TotalWorkingMinutes,
-                TotalSalary = row.EstimatedGrossSalary,
-                AttendanceCount = row.AttendanceDetails.Count(d => d.AttendanceId.HasValue),
-                EvidenceJson = JsonSerializer.Serialize(new PayrollEvidence(1, row.AttendanceDetails, row.ApprovedLeaves, row.Warnings))
-            }).ToList();
+                var itemId = Guid.NewGuid();
+                items.Add(new PayrollItem
+                {
+                    Id = itemId,
+                    PayrollId = payrollId,
+                    UserId = row.EmployeeId,
+                    EmployeeCodeSnapshot = row.EmployeeCode!,
+                    FullNameSnapshot = row.EmployeeName,
+                    SalaryRateId = row.EffectiveRate?.Id,
+                    HourlyRateSnapshot = row.EffectiveRate?.HourlyRate,
+                    EffectiveYearSnapshot = row.EffectiveRate?.EffectiveYear,
+                    EffectiveMonthSnapshot = row.EffectiveRate?.EffectiveMonth,
+                    TotalWorkingMinutes = row.TotalWorkingMinutes,
+                    TotalSalary = row.EstimatedGrossSalary,
+                    AttendanceCount = row.AttendanceDetails.Count(d => d.AttendanceId.HasValue),
+                    EvidenceJson = JsonSerializer.Serialize(new PayrollEvidence(2, row.AttendanceDetails, row.ApprovedLeaves, row.Warnings))
+                });
+
+                foreach (var detail in row.AttendanceDetails)
+                {
+                    shiftEntries.Add(new PayrollShiftEntry
+                    {
+                        Id = Guid.NewGuid(),
+                        PayrollId = payrollId,
+                        PayrollItemId = itemId,
+                        UserId = row.EmployeeId,
+                        OriginalShiftAssignmentId = detail.OriginalShiftAssignmentId,
+                        AttendanceId = detail.AttendanceId,
+                        WorkDate = detail.WorkDate,
+                        ValidWorkingMinutes = detail.ValidWorkingMinutes,
+                        RoundedHours = detail.RoundedHours,
+                        HourlyRate = detail.AppliedHourlyRate ?? 0m,
+                        Amount = detail.EstimatedAmount ?? 0m,
+                        AttendanceStatus = detail.AttendanceStatus
+                    });
+                }
+            }
+
+            // Kiểm tra lại trong transaction có sp_getapplock để tuyệt đối không tính trùng ca
+            var entryIds = shiftEntries.Select(e => e.OriginalShiftAssignmentId).ToList();
+            if (entryIds.Count > 0 && await db.PayrollShiftEntries.AsNoTracking()
+                    .AnyAsync(e => entryIds.Contains(e.OriginalShiftAssignmentId), ct))
+            {
+                throw DuplicateShiftPayment();
+            }
+
+            var effectiveToDate = preview.EffectiveToDate ?? request.ToDate;
             var payroll = new Payroll
             {
                 Id = payrollId,
-                Year = request.Year,
-                Month = request.Month,
-                PeriodStart = preview.PeriodStart,
-                PeriodEndExclusive = preview.PeriodEndExclusive,
+                Year = request.FromDate.Year,
+                Month = request.FromDate.Month,
+                FromDate = request.FromDate,
+                ToDate = effectiveToDate,
+                PeriodStart = request.FromDate,
+                PeriodEndExclusive = effectiveToDate.AddDays(1),
                 TotalEmployees = items.Count,
                 TotalWorkingMinutes = items.Sum(i => i.TotalWorkingMinutes),
                 TotalAmount = items.Sum(i => i.TotalSalary),
@@ -66,8 +104,10 @@ public sealed partial class PayrollService
                 CalculationVersion = preview.CalculationVersion,
                 ConfirmedAtUtc = timeProvider.GetUtcNow().ToUniversalTime(),
                 ConfirmedByUserId = managerId,
-                Items = items
+                Items = items,
+                ShiftEntries = shiftEntries
             };
+
             if (payroll.TotalAmount > Payroll.MaxAmount || payroll.TotalAmount != preview.TotalEstimatedGrossSalary ||
                 payroll.TotalWorkingMinutes != preview.TotalValidWorkingMinutes || payroll.TotalEmployees != preview.TotalEmployees)
                 throw new PayrollRuleException("PayrollInvalidTotals", "Tổng bảng lương vượt giới hạn hoặc không khớp.");
@@ -78,9 +118,9 @@ public sealed partial class PayrollService
             return ToSummary(payroll);
         }
         catch (DbUpdateException ex) when (ex.GetBaseException() is SqlException { Number: 2601 or 2627 } sql &&
-            sql.Message.Contains("'" + PayrollConfiguration.PeriodIndex + "'", StringComparison.Ordinal))
+            sql.Message.Contains("'" + PayrollShiftEntryConfiguration.AssignmentUniqueIndex + "'", StringComparison.Ordinal))
         {
-            throw DuplicatePeriod();
+            throw DuplicateShiftPayment();
         }
         catch (Exception ex) when (PayrollWriteLock.IsTransient(ex, ct))
         {
@@ -88,12 +128,40 @@ public sealed partial class PayrollService
         }
     }
 
-    public async Task<PayrollHistoryPage> GetHistoryAsync(int page, int pageSize, int? year, int? month, CancellationToken ct)
+    public async Task<PayrollHistoryPage> GetHistoryAsync(
+        int page, int pageSize, DateOnly? fromDate, DateOnly? toDate, CancellationToken ct)
     {
-        var rows = await db.Payrolls.AsNoTracking()
-            .Where(p => (year == null || p.Year == year) && (month == null || p.Month == month))
-            .OrderByDescending(p => p.Year).ThenByDescending(p => p.Month)
-            .Skip((page - 1) * pageSize).Take(pageSize + 1).ToListAsync(ct);
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+            throw new PayrollRuleException("PayrollInvalidPeriod", "Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.", 400);
+
+        var query = db.Payrolls.AsNoTracking().AsQueryable();
+        if (fromDate.HasValue)
+            query = query.Where(p => p.ToDate >= fromDate.Value);
+        if (toDate.HasValue)
+            query = query.Where(p => p.FromDate <= toDate.Value);
+
+        var isSqlite = db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true;
+        List<Payroll> rows;
+        if (isSqlite)
+        {
+            var all = await query.ToListAsync(ct);
+            rows = all
+                .OrderByDescending(p => p.ConfirmedAtUtc)
+                .ThenByDescending(p => p.FromDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize + 1)
+                .ToList();
+        }
+        else
+        {
+            rows = await query
+                .OrderByDescending(p => p.ConfirmedAtUtc)
+                .ThenByDescending(p => p.FromDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize + 1)
+                .ToListAsync(ct);
+        }
+
         return new(rows.Take(pageSize).Select(ToSummary).ToArray(), page, pageSize, rows.Count > pageSize);
     }
 
@@ -113,14 +181,11 @@ public sealed partial class PayrollService
         return new(ToSummary(payroll), items);
     }
 
-    private Task<Guid?> ConfirmedIdAsync(int year, int month, CancellationToken ct) =>
-        db.Payrolls.AsNoTracking().Where(p => p.Year == year && p.Month == month)
-            .Select(p => (Guid?)p.Id).SingleOrDefaultAsync(ct);
+    private static PayrollRuleException DuplicateShiftPayment() =>
+        new("PayrollShiftAlreadyPaid", "Một hoặc nhiều ca làm việc trong kỳ đã được thanh toán ở bảng lương khác. Hãy tải lại bảng lương tạm tính.");
 
-    private static PayrollRuleException DuplicatePeriod() =>
-        new("PayrollAlreadyConfirmed", "Kỳ này đã có bảng lương được xác nhận.");
-
-    private static PayrollSummary ToSummary(Payroll p) => new(p.Id, p.Year, p.Month, p.PeriodStart, p.PeriodEndExclusive,
+    private static PayrollSummary ToSummary(Payroll p) => new(
+        p.Id, p.Year, p.Month, p.FromDate, p.ToDate, p.PeriodStart, p.PeriodEndExclusive,
         p.TotalEmployees, p.TotalWorkingMinutes, p.TotalAmount, p.Currency, p.ConfirmedAtUtc,
         p.ConfirmedByUserId, p.PreviewHash, p.CalculationVersion);
 }

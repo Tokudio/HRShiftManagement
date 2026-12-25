@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { catchError, map, throwError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  ConfirmRequest, CreateRate, HistoryPage, PayrollDetail, PayrollSummary, Period, Preview, RateHistory, RatePage, RateRecord,
+  ConfirmRequest, CreateRate, DateRange, HistoryPage, PayrollDetail, PayrollSummary, Preview, RateHistory, RatePage, RateRecord,
 } from './payroll.models';
 
 const moneyFields = new Set(['hourlyRate', 'estimatedGrossSalary', 'totalEstimatedGrossSalary',
@@ -40,17 +40,17 @@ export class PayrollApi {
   updateRate(id: string, hourlyRate: number) {
     return this.write<RateRecord>('PUT', `${this.salary}/${encodeURIComponent(id)}`, { hourlyRate });
   }
-  preview(period: Period) {
-    return this.get<Preview>(this.payroll + '/preview', { year: period.year, month: period.month });
+  preview(range: DateRange) {
+    return this.get<Preview>(this.payroll + '/preview', { fromDate: range.fromDate, toDate: range.toDate });
   }
   confirm(request: ConfirmRequest) {
-    const { year, month, previewHash } = request;
-    return this.write<PayrollSummary>('POST', this.payroll + '/confirm', { year, month, previewHash });
+    const { fromDate, toDate, previewHash } = request;
+    return this.write<PayrollSummary>('POST', this.payroll + '/confirm', { fromDate, toDate, previewHash });
   }
-  history(page = 1, period?: Partial<Period>) {
-    const params: Record<string, number> = { page, pageSize: 20 };
-    if (period?.year) params['year'] = period.year;
-    if (period?.month) params['month'] = period.month;
+  history(page = 1, range?: Partial<DateRange>) {
+    const params: Record<string, string | number> = { page, pageSize: 20 };
+    if (range?.fromDate) params['fromDate'] = range.fromDate;
+    if (range?.toDate) params['toDate'] = range.toDate;
     return this.get<HistoryPage>(this.payroll, params);
   }
   detail(id: string) {

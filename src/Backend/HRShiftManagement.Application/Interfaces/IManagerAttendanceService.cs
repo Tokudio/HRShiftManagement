@@ -1,4 +1,4 @@
-﻿using HRShiftManagement.Application.DTOs.Attendance;
+using HRShiftManagement.Application.DTOs.Attendance;
 
 namespace HRShiftManagement.Application.Interfaces;
 
@@ -16,5 +16,30 @@ public interface IManagerAttendanceService
         int page,
         int pageSize,
         CancellationToken ct,
-        bool? isLate = null);
+        bool? isLate = null,
+        string? status = null);
+
+    Task<ManagerAttendanceRow> ManualAdjustAsync(
+        Guid shiftAssignmentId,
+        ManualAttendanceAdjustRequest request,
+        Guid managerId,
+        CancellationToken ct);
+
+    Task<ManagerAttendanceRow> MarkExcusedAbsenceAsync(
+        Guid shiftAssignmentId,
+        ExcusedAbsenceRequest request,
+        Guid managerId,
+        CancellationToken ct);
+
+    Task<ManagerAttendanceRow> MarkUnexcusedAbsenceAsync(
+        Guid shiftAssignmentId,
+        AttendanceReasonRequest request,
+        Guid managerId,
+        CancellationToken ct);
+
+    Task<ManagerAttendanceRow> CancelShiftAsync(
+        Guid shiftAssignmentId,
+        AttendanceReasonRequest request,
+        Guid managerId,
+        CancellationToken ct);
 }

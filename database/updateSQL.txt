@@ -10,15 +10,15 @@ Pull code → xác minh đích và audit → tạm dừng tác vụ ghi → back
 xác minh → chạy từng script còn thiếu → kiểm tra schema → khởi động lại ứng
 dụng → kiểm thử các chức năng của baseline.
 
-Đồng bộ nhanh đến #15 trong SSMS
+Đồng bộ nhanh đến #16 trong SSMS
 
 1) Pull code mới nhất trên nhánh nhóm công bố. Xác minh đích và lịch sử theo mục 1 và 2.
 2) Dừng Backend và mọi tác vụ ghi. Tạo Full Backup COPY_ONLY, CHECKSUM và
    kiểm tra HEADERONLY, VERIFYONLY theo mục 3.
 3) Mở SSMS, chọn đúng database HRShiftManagementDb, mở database/Scripts/UpdateTeamDatabase.sql.
    Điền @ExpectedInstance và @ExpectedDatabase, rồi chạy toàn bộ file.
-4) Script hỗ trợ history là prefix liên tục từ #3 đến #14 (có hoặc chưa có
-   20261214014107_AddInternalNewsTables), ProductVersion 9.0.2, để đồng bộ đủ 15 migration.
+4) Script hỗ trợ history là prefix liên tục từ #3 đến #15 (có hoặc chưa có
+   20261214014107_AddInternalNewsTables), ProductVersion 9.0.2, để đồng bộ đủ 16 migration.
    Script chỉ thêm migration còn thiếu. Nếu lỗi, rollback cả đợt. Nếu sai
    baseline, dừng để audit. Chọn script tổng hợp hoặc từng script, một lần
    cho mỗi migration. Không chạy thêm dotnet ef database update.
@@ -78,6 +78,7 @@ Lịch sử mong đợi, tất cả ProductVersion 9.0.2
   #13 20261221022409_AddEmployeeAdminMessaging
   #14 20261223143320_AddShiftChangeRequestReview
   #15 20261225145830_AddMessageAttachments
+  #16 20261225161730_UpdateAttendanceAndPayrollWorkflow
 
 - Sau #3, baseline gồm dbo.__EFMigrationsHistory, dbo.Users, dbo.RefreshTokens,
   dbo.Shifts, dbo.ShiftAssignments và dbo.EmployeeProfiles.
@@ -522,3 +523,12 @@ foreach ($file in $sampleImages) {
 6) Khởi động lại Backend và Frontend:
    - Nhân viên mở mục "Tin nhắn hỗ trợ" (/employee/messages) để gửi chữ, ảnh hoặc tài liệu.
    - Quản lý / Admin mở mục "Tin nhắn hỗ trợ" (/manager/messages hoặc /admin/messages) để xem, tải tệp và phản hồi.
+
+13. NÂNG CẤP CHẤM CÔNG & TÍNH LƯƠNG LIÊN THÔNG (#16)
+
+1) Migration 20261225161730_UpdateAttendanceAndPayrollWorkflow bổ sung:
+   - Payrolls: thêm FromDate, ToDate (gỡ unique IX_Payrolls_Year_Month, dùng IX_Payrolls_FromDate_ToDate_ConfirmedAtUtc).
+   - Bảng PayrollShiftEntries (unique index IX_PayrollShiftEntries_OriginalShiftAssignmentId chống tính trùng ca giữa các kỳ).
+   - Attendances: CheckedInAtUtc cho phép NULL (cho ca vắng/hủy ca), thêm AdjustmentStatus, IsPaidLeave, AdjustmentReason, AdjustedByUserId, AdjustedAtUtc và lọc IX_Attendances_UserId_Open chỉ trên phiên mở thật sự.
+2) Đồng bộ bằng database/Scripts/UpdateTeamDatabase.sql (đủ 16 migration) hoặc chạy:
+   dotnet ef database update --project src/Backend/HRShiftManagement.Infrastructure --startup-project src/Backend/HRShiftManagement.API

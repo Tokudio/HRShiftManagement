@@ -1,25 +1,22 @@
 <section class="pay-page">
   <header class="pay-heading">
-    <div><h1>Tính lương</h1><p>Kiểm tra giờ công và tiền lương theo kỳ trước khi xác nhận.</p></div>
+    <div><h1>Tính lương</h1><p>Chọn khoảng ngày làm việc, kiểm tra giờ công làm tròn bậc 0,5 giờ và tiền lương trước khi xác nhận.</p></div>
     @if (canConfirm()) { <button type="button" class="pay-button pay-primary" (click)="dialog.set(true)">Xác nhận bảng lương</button> }
     @else { <button type="button" class="pay-button" disabled>Xác nhận bảng lương</button> }
   </header>
   <form class="pay-filters pay-card" (ngSubmit)="load()">
-    <label class="pay-field">Tháng
-      <select name="month" [ngModel]="selection().month" (ngModelChange)="select('month', $event)" [disabled]="submitting() || uncertain()">
-        @for (month of months; track month) {
-          <option [ngValue]="month" [disabled]="selection().year === latest.year && month > latest.month">Tháng {{ month }}</option>
-        }
-      </select>
+    <label class="pay-field">Từ ngày
+      <input type="date" name="fromDate" [ngModel]="selection().fromDate" (ngModelChange)="select('fromDate', $event)"
+        [max]="selection().toDate" [disabled]="submitting() || uncertain()" required>
     </label>
-    <label class="pay-field">Năm
-      <input type="number" min="2000" [max]="latest.year" name="year" [ngModel]="selection().year"
-        (ngModelChange)="select('year', $event)" [disabled]="submitting() || uncertain()">
+    <label class="pay-field">Đến ngày
+      <input type="date" name="toDate" [ngModel]="selection().toDate" (ngModelChange)="select('toDate', $event)"
+        [min]="selection().fromDate" [max]="today" [disabled]="submitting() || uncertain()" required>
     </label>
     <button class="pay-button pay-primary" [disabled]="!canLoad() || loading() || submitting() || uncertain()">
       {{ data() ? 'Làm mới' : 'Tính lương' }}
     </button>
-    @if (!canLoad()) { <p class="pay-muted">Chọn kỳ hợp lệ, từ năm 2000 đến tháng hiện tại.</p> }
+    @if (!canLoad()) { <p class="pay-muted">Chọn khoảng ngày hợp lệ (Từ ngày phải nhỏ hơn hoặc bằng Đến ngày và không ở tương lai).</p> }
   </form>
 
   @if (message()) {
@@ -27,7 +24,7 @@
       {{ message() }}
       @if (uncertain()) {
         <div class="pay-actions">
-          <button type="button" class="pay-button" [disabled]="checking()" (click)="reconcile()">Kiểm tra lịch sử kỳ {{ periodLabel(selection()) }}</button>
+          <button type="button" class="pay-button" [disabled]="checking()" (click)="reconcile()">Kiểm tra lịch sử kỳ {{ rangeLabel(selection()) }}</button>
           @if (checkedAbsent()) { <button type="button" class="pay-button" (click)="reviewAgain()">Kiểm tra lại bản tạm tính</button> }
         </div>
       }
@@ -36,10 +33,10 @@
   @if (error()) {
     <p class="pay-alert" role="alert">{{ error() }}</p>
   }
-  @if (loading()) { <p class="pay-state" role="status">Đang tính lương kỳ {{ periodLabel(selection()) }}…</p> }
+  @if (loading()) { <p class="pay-state" role="status">Đang tính lương kỳ {{ rangeLabel(selection()) }}…</p> }
   @else if (official(); as saved) {
     <section class="pay-card">
-      <div class="pay-heading"><div><h2>Bảng lương chính thức · {{ periodLabel(saved) }}</h2>
+      <div class="pay-heading"><div><h2>Bảng lương chính thức · {{ rangeLabel(saved) }}</h2>
         <p>{{ saved.totalEmployees }} nhân viên · {{ duration(saved.totalWorkingMinutes) }} · {{ money(saved.totalAmount) }}</p></div>
         <a class="pay-button pay-primary" [routerLink]="['../history', saved.payrollId]">Xem bảng lương đã lưu</a>
       </div>
@@ -48,25 +45,43 @@
   @else if (data(); as preview) {
     <div class="pay-metrics">
       <div class="pay-card"><p>Nhân viên trong kỳ</p><strong>{{ preview.totalEmployees }}</strong></div>
-      <div class="pay-card"><p>Giờ làm hợp lệ</p><strong>{{ duration(preview.totalValidWorkingMinutes) }}</strong></div>
+      <div class="pay-card"><p>Tổng giờ làm (làm tròn 0,5h)</p><strong>{{ roundedLabel(preview.totalRoundedHours) }}</strong>
+        <p class="pay-muted">{{ duration(preview.totalValidWorkingMinutes) }}</p>
+      </div>
       <div class="pay-card"><p>Tổng lương tạm tính</p><strong>{{ money(preview.totalEstimatedGrossSalary) }}</strong></div>
       <div class="pay-card"><p>Nhân viên có cảnh báo</p><strong>{{ flagged().length }}</strong></div>
     </div>
-    @if (preview.confirmedPayrollId) {
-      <div class="pay-success">Kỳ {{ periodLabel(preview) }} đã được xác nhận.
-        <a [routerLink]="['../history', preview.confirmedPayrollId]">Xem bảng lương đã lưu</a>
+
+    @if (preview.isToDateExcludedToday) {
+      <div class="pay-alert" role="status">
+        <strong>Lưu ý ngày kết thúc trùng ngày hôm nay ({{ date(preview.toDate) }})</strong>
+        <p>
+          Các ca làm việc thuộc ngày hôm nay ({{ preview.excludedTodayShiftsCount }} ca) sẽ không được tính vào kỳ lương này để tránh chốt thiếu dữ liệu chấm công trong ngày.
+          @if (preview.effectiveToDate) {
+            Phạm vi tính thực tế: <strong>{{ date(preview.fromDate) }} – {{ date(preview.effectiveToDate) }}</strong>.
+          }
+        </p>
       </div>
-    } @else if (preview.canConfirm) {
-      <p class="pay-success">Kỳ {{ periodLabel(preview) }} đủ điều kiện xác nhận. Hãy kiểm tra chi tiết trước khi lưu.</p>
+    }
+
+    @if (preview.excludedAlreadyPaidShiftsCount > 0) {
+      <div class="pay-alert" role="status">
+        <strong>Đã tự động loại trừ {{ preview.excludedAlreadyPaidShiftsCount }} ca đã thanh toán ở kỳ trước</strong>
+        <p>Hệ thống tự động bỏ qua các ca đã chốt trong bảng lương trước đó để đảm bảo không tính trùng tiền lương.</p>
+      </div>
+    }
+
+    @if (preview.canConfirm) {
+      <p class="pay-success">Kỳ {{ rangeLabel(preview) }} đủ điều kiện xác nhận. Hãy kiểm tra chi tiết từng nhân viên trước khi lưu.</p>
     } @else {
       <div class="pay-alert" role="status">
-        <strong>{{ preview.blockingCodes.includes('PayrollPeriodNotClosed') ? 'Kỳ lương chưa kết thúc' : 'Chưa đủ điều kiện xác nhận' }}</strong>
-        <p>Tổng tạm tính chỉ gồm phần xác định được. Bảng lương chính thức sẽ được lưu sau khi xác nhận.</p>
+        <strong>Chưa đủ điều kiện xác nhận</strong>
+        <p>Vui lòng xử lý hết các cảnh báo chặn (như ca thiếu check-in/out hoặc thiếu đơn giá) rồi nhấn Làm mới.</p>
       </div>
     }
 
     @if (preview.blockingCodes.length || flagged().length) {
-      <details class="pay-card">
+      <details class="pay-card" open>
         <summary>Cảnh báo kỳ lương · {{ flagged().length }} nhân viên có cảnh báo</summary>
         @if (preview.blockingCodes.length) {
           <ul class="pay-warning-list">
@@ -84,7 +99,7 @@
                 </p>
                 <p>{{ warning.message }}
                   @if (warning.code === 'MissingSalaryRate') { <a routerLink="../salary-rates">Kiểm tra đơn giá</a> }
-                  @if (warning.code === 'MissingCheckIn' || warning.code === 'MissingCheckOut') { <a routerLink="/manager/attendance">Kiểm tra chấm công</a> }
+                  @if (warning.code === 'MissingCheckInOut' || warning.code === 'MissingCheckIn' || warning.code === 'MissingCheckOut') { <a routerLink="/manager/attendance">Xử lý chấm công</a> }
                 </p>
               </li>
             }
@@ -93,19 +108,32 @@
       </details>
     }
     <section class="pay-card pay-evidence">
-      <div class="pay-heading"><h2>Bảng lương tạm tính · {{ periodLabel(preview) }}</h2><span class="pay-tag">Tạm tính</span></div>
+      <div class="pay-heading"><h2>Bảng lương tạm tính · {{ rangeLabel(preview) }}</h2><span class="pay-tag">Tạm tính</span></div>
       @if (preview.employees.length) {
         <div class="pay-table" tabindex="0" role="region" aria-label="Bảng lương tạm tính, cuộn ngang">
           <table>
-            <thead><tr><th scope="col">Mã NV</th><th scope="col">Họ và tên</th><th scope="col" class="pay-number">Giờ làm</th>
-              <th scope="col" class="pay-number">Mức lương/giờ</th><th scope="col" class="pay-number">Tổng tạm tính</th>
-              <th scope="col">Trạng thái</th><th scope="col">Chi tiết</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">Mã NV</th>
+                <th scope="col">Họ và tên</th>
+                <th scope="col" class="pay-number">Giờ hợp lệ (làm tròn 0,5h)</th>
+                <th scope="col" class="pay-number">Mức lương/giờ</th>
+                <th scope="col" class="pay-number">Tổng tạm tính</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Chi tiết</th>
+              </tr>
+            </thead>
             <tbody>
               @for (row of preview.employees; track row.employeeId) {
-                <tr><td>{{ row.employeeCode ?? '—' }}</td><td><strong>{{ row.employeeName || 'Chưa có tên' }}</strong></td>
-                  <td class="pay-number">{{ duration(row.totalWorkingMinutes) }}</td>
+                <tr>
+                  <td>{{ row.employeeCode ?? '—' }}</td>
+                  <td><strong>{{ row.employeeName || 'Chưa có tên' }}</strong></td>
+                  <td class="pay-number">
+                    <strong>{{ roundedLabel(row.totalRoundedHours) }}</strong>
+                    <br><span class="pay-muted">{{ duration(row.totalWorkingMinutes) }}</span>
+                  </td>
                   <td class="pay-number">{{ row.effectiveRate ? money(row.effectiveRate.hourlyRate) : 'Chưa thiết lập' }}</td>
-                  <td class="pay-number">{{ money(amount(row)) }}</td>
+                  <td class="pay-number"><strong>{{ money(amount(row)) }}</strong></td>
                   <td><span class="pay-tag">{{ row.canConfirm ? (row.warnings.length ? 'Có cảnh báo' : 'Đủ dữ liệu') : 'Cần rà soát' }}</span></td>
                   <td><button type="button" class="pay-button" [attr.aria-label]="'Xem chi tiết ' + row.employeeName" (click)="detail.set(row)">Xem chi tiết</button></td>
                 </tr>
@@ -116,14 +144,14 @@
       } @else { <p class="pay-state">Không có nhân viên trong kỳ đã chọn.</p> }
     </section>
   } @else if (!uncertain() && !error()) {
-    <p class="pay-state">Chọn kỳ và nhấn Tính lương để xem bảng tạm tính.</p>
+    <p class="pay-state">Chọn Từ ngày – Đến ngày và nhấn Tính lương để xem bảng tạm tính.</p>
   }
 
   @if (detail(); as row) {
     <app-payroll-dialog [title]="row.employeeName || 'Chi tiết nhân viên'" (dismiss)="detail.set(null)">
       <div class="pay-evidence">
-        <p class="pay-muted">{{ row.employeeCode ?? 'Chưa có mã' }} · Kỳ {{ periodLabel(selection()) }}</p>
-        <app-payroll-evidence [evidence]="row" [minutes]="row.totalWorkingMinutes" [rate]="row.effectiveRate" [amount]="amount(row)" />
+        <p class="pay-muted">{{ row.employeeCode ?? 'Chưa có mã' }} · Kỳ {{ rangeLabel(selection()) }}</p>
+        <app-payroll-evidence [evidence]="row" [minutes]="row.totalWorkingMinutes" [roundedHours]="row.totalRoundedHours" [rate]="row.effectiveRate" [amount]="amount(row)" />
       </div>
     </app-payroll-dialog>
   }
@@ -131,10 +159,10 @@
   @if (dialog() && data(); as preview) {
     <app-payroll-dialog title="Xác nhận bảng lương" [busy]="submitting()" (dismiss)="dialog.set(false)">
       <div class="pay-evidence">
-        <p>Kỳ <strong>{{ periodLabel(preview) }}</strong> · {{ preview.totalEmployees }} nhân viên
-          · {{ duration(preview.totalValidWorkingMinutes) }} · <strong>{{ money(preview.totalEstimatedGrossSalary) }}</strong></p>
+        <p>Kỳ <strong>{{ date(preview.fromDate) }} – {{ date(preview.effectiveToDate ?? preview.toDate) }}</strong> · {{ preview.totalEmployees }} nhân viên
+          · {{ roundedLabel(preview.totalRoundedHours) }} · <strong>{{ money(preview.totalEstimatedGrossSalary) }}</strong></p>
         <p class="pay-success">Dữ liệu đủ điều kiện xác nhận.</p>
-        <p>Sau khi xác nhận, bảng lương sẽ được lưu chính thức. Thông tin tiền lương đã lưu sẽ không tự thay đổi khi dữ liệu chấm công hoặc mức lương được cập nhật sau này.</p>
+        <p>Sau khi xác nhận, các ca trong kỳ này sẽ được khóa và đánh dấu đã thanh toán để không bị tính trùng ở các kỳ tiếp theo.</p>
         <div class="pay-actions">
           <button type="button" class="pay-button" [disabled]="submitting()" (click)="dialog.set(false)">Quay lại kiểm tra</button>
           <button type="button" class="pay-button pay-primary" [disabled]="!canConfirm()" (click)="submit()">

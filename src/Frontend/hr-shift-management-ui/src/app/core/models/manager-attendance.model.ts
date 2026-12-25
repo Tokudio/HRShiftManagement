@@ -1,18 +1,22 @@
 /**
- * US 3.3 - Theo doi du lieu cham cong
- * Model su dung cho giao dien Manager.
+ * US 3.3 - Theo doi & xu ly du lieu cham cong
+ * Model su dung cho giao dien Quan ly.
  */
 
-// Cac trang thai cham cong
 export type ManagerAttendanceStatus =
+  | 'Valid'
+  | 'MissingCheckInOut'
+  | 'ManualAdjusted'
+  | 'ExcusedAbsence'
+  | 'UnexcusedAbsence'
+  | 'Cancelled'
   | 'NotStarted'
+  | 'InProgress'
   | 'NotCheckedIn'
   | 'MissingCheckIn'
-  | 'InProgress'
   | 'MissingCheckOut'
   | 'Completed';
 
-// Thong tin cham cong cua mot nhan vien
 export interface ManagerAttendanceRow {
   shiftAssignmentId: string;
   employeeId: string;
@@ -25,9 +29,15 @@ export interface ManagerAttendanceRow {
   checkedOutAtUtc: string | null;
   status: ManagerAttendanceStatus;
   isLate?: boolean | null;
+  lateMinutes?: number | null;
+  attendanceId?: string | null;
+  isPaidLeave?: boolean;
+  adjustmentReason?: string | null;
+  adjustedByName?: string | null;
+  adjustedAtUtc?: string | null;
+  isPayrollLocked?: boolean;
 }
 
-// Du lieu tra ve tu API, co phan trang
 export interface ManagerAttendanceResponse {
   items: ManagerAttendanceRow[];
   totalCount: number;
@@ -36,18 +46,32 @@ export interface ManagerAttendanceResponse {
   hasMore: boolean;
 }
 
-// Nhan vien trong dropdown loc du lieu
 export interface AttendanceEmployeeOption {
   id: string;
   fullName: string;
 }
 
-// Bo loc du lieu cham cong
 export interface ManagerAttendanceFilter {
   isLate?: boolean;
+  status?: string;
   employeeId: string;
   fromDate: string;
   toDate: string;
   page: number;
   pageSize: number;
+}
+
+export interface ManualAttendanceAdjustRequest {
+  checkInAtUtc: string;
+  checkOutAtUtc: string;
+  reason: string;
+}
+
+export interface ExcusedAbsenceRequest {
+  isPaidLeave: boolean;
+  reason: string;
+}
+
+export interface AttendanceReasonRequest {
+  reason: string;
 }

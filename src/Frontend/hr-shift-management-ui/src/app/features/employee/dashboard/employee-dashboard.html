@@ -1,0 +1,372 @@
+<div class="employee-dashboard">
+
+  <!-- KHỐI CHÀO MỪNG & THÔNG TIN CÁ NHÂN -->
+  <section class="hero-card">
+    <div class="hero-top">
+      <div>
+        <p class="today-pill">{{ todayDisplay() }}</p>
+        <h1>Xin chào, {{ displayName() }}</h1>
+        @if (data(); as d) {
+          <div class="profile-meta">
+            @if (d.profile.employeeCode) {
+              <span>Mã NV: <strong>{{ d.profile.employeeCode }}</strong></span>
+            }
+            @if (d.profile.position) {
+              <span>Chức vụ: <strong>{{ d.profile.position }}</strong></span>
+            }
+            @if (d.profile.department) {
+              <span>Phòng ban: <strong>{{ d.profile.department }}</strong></span>
+            }
+            <span>Email: <strong>{{ d.profile.email }}</strong></span>
+            @if (!d.profile.hasEmployeeProfile) {
+              <span class="profile-note">Hồ sơ nhân sự đang chờ Quản lý liên kết</span>
+            }
+          </div>
+        } @else {
+          <p class="subtitle">Theo dõi ca làm việc, chấm công, đơn từ và thông báo hằng ngày của bạn</p>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="refresh-btn"
+        (click)="loadDashboard()"
+        [disabled]="loading()">
+        ↻ Làm mới
+      </button>
+    </div>
+
+    <div class="quick-actions">
+      <a routerLink="/employee/attendance" class="action-btn primary">Chấm công ngay</a>
+      <a routerLink="/employee/schedule" class="action-btn">Xem lịch làm việc</a>
+      <a routerLink="/employee/leave-requests" class="action-btn">Gửi đơn nghỉ phép</a>
+      <a routerLink="/employee/shift-change-requests" class="action-btn">Gửi đơn đổi ca</a>
+      <a routerLink="/employee/messages" class="action-btn">Tin nhắn hỗ trợ</a>
+    </div>
+  </section>
+
+  @if (loading()) {
+    <div class="state-box">Đang tải dữ liệu tổng quan của bạn...</div>
+  }
+
+  @if (!loading() && errorMessage()) {
+    <div class="error-box">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="retry-btn" (click)="loadDashboard()">Thử lại</button>
+    </div>
+  }
+
+  @if (!loading() && !errorMessage() && data(); as d) {
+
+    <!-- HÀNG THẺ THỐNG KÊ KPI -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Ca làm việc hôm nay</span>
+        <strong>{{ d.todayShifts.length }}</strong>
+        <small>{{ todayStatusSummary() }}</small>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Chấm công tháng {{ d.attendanceSummary.month }}/{{ d.attendanceSummary.year }}</span>
+        <strong>{{ d.attendanceSummary.completedShifts }} / {{ d.attendanceSummary.totalAssignedShifts }}</strong>
+        <small>
+          Tổng {{ formatWorkingDuration(d.attendanceSummary.totalValidWorkingMinutes) }}
+          ({{ d.attendanceSummary.totalRoundedHours }}g quy tròn)
+        </small>
+        @if (d.attendanceSummary.missingCheckInOutShifts > 0) {
+          <small class="alert-text">⚠ {{ d.attendanceSummary.missingCheckInOutShifts }} ca thiếu check-in/out</small>
+        }
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Đơn chờ Quản lý duyệt</span>
+        <strong>{{ d.requestsSummary.totalPendingRequests }}</strong>
+        <small>
+          {{ d.requestsSummary.leaveRequests.pending }} nghỉ phép ·
+          {{ d.requestsSummary.shiftChangeRequests.pending }} đổi ca ·
+          {{ d.requestsSummary.totalApprovedRequests }} đã duyệt
+        </small>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Thành tích & Thông báo</span>
+        <strong>{{ d.relatedInfo.achievement.totalPoints }} điểm</strong>
+        <small>
+          {{ d.relatedInfo.achievement.badgeCount }} huy hiệu
+          @if (d.relatedInfo.achievement.currentRank) {
+            · Hạng #{{ d.relatedInfo.achievement.currentRank }}
+          }
+          · {{ d.relatedInfo.unreadNotificationsCount }} thông báo chưa đọc
+        </small>
+      </div>
+    </div>
+
+    <!-- KHU VỰC CHI TIẾT 2 CỘT -->
+    <div class="dashboard-grid">
+
+      <!-- CỘT TRÁI -->
+      <div class="column-stack">
+
+        <!-- CA LÀM VIỆC HÔM NAY -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Ca làm việc hôm nay</h2>
+              <small>{{ formatDate(d.today) }}</small>
+            </div>
+            <div class="header-links">
+              <a routerLink="/employee/attendance" class="text-link">Chấm công</a>
+              <a routerLink="/employee/schedule" class="text-link">Xem tất cả</a>
+            </div>
+          </div>
+
+          @if (d.todayShifts.length === 0) {
+            <div class="empty-state">Hôm nay bạn không có ca làm việc nào được phân công.</div>
+          } @else {
+            <div class="shift-list">
+              @for (shift of d.todayShifts; track shift.shiftAssignmentId) {
+                <div class="shift-item">
+                  <div class="shift-main">
+                    <div class="shift-title">
+                      <strong>{{ shift.shiftName }}</strong>
+                      <span class="badge" [ngClass]="todayBadgeClass(shift)">{{ shift.attendanceStatusLabel }}</span>
+                    </div>
+                    <p class="shift-time">
+                      Khung giờ: {{ formatTime(shift.startTime) }} – {{ formatTime(shift.endTime) }}
+                      @if (shift.isOvernight) {
+                        <span class="tag-overnight">(+1 ngày)</span>
+                      }
+                    </p>
+                    @if (shift.checkedInAtUtc || shift.checkedOutAtUtc) {
+                      <p class="shift-actual">
+                        Check-in: <strong>{{ formatClockUtc(shift.checkedInAtUtc) }}</strong> ·
+                        Check-out: <strong>{{ formatClockUtc(shift.checkedOutAtUtc) }}</strong>
+                      </p>
+                    }
+                    @if (shift.adjustmentReason) {
+                      <p class="shift-note">Ghi chú từ Quản lý: {{ shift.adjustmentReason }}</p>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- LỊCH SẮP TỚI -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Lịch làm việc sắp tới</h2>
+              <small>Tối đa 5 ca gần nhất</small>
+            </div>
+            <a routerLink="/employee/schedule" class="text-link">Xem tất cả</a>
+          </div>
+
+          @if (d.upcomingShifts.length === 0) {
+            <div class="empty-state">Chưa có ca làm việc sắp tới được phân công.</div>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ngày</th>
+                    <th>Thứ</th>
+                    <th>Ca làm việc</th>
+                    <th>Khung giờ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of d.upcomingShifts; track s.shiftAssignmentId) {
+                    <tr>
+                      <td><strong>{{ formatDate(s.workDate) }}</strong></td>
+                      <td>{{ s.dayOfWeekLabel }}</td>
+                      <td>{{ s.shiftName }}</td>
+                      <td>
+                        {{ formatTime(s.startTime) }} – {{ formatTime(s.endTime) }}
+                        @if (s.isOvernight) {
+                          <span class="tag-overnight">(+1 ngày)</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <!-- TỔNG HỢP CHẤM CÔNG THÁNG NÀY -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Tổng hợp chấm công tháng {{ d.attendanceSummary.month }}/{{ d.attendanceSummary.year }}</h2>
+              <small>Đồng bộ trạng thái chấm công & giờ làm hợp lệ</small>
+            </div>
+            <a routerLink="/employee/attendance" class="text-link">Xem tất cả</a>
+          </div>
+
+          <div class="summary-chips">
+            <div class="chip ok">
+              <span>Hợp lệ</span>
+              <strong>{{ d.attendanceSummary.validShifts }}</strong>
+            </div>
+            <div class="chip info">
+              <span>Chấm công bù</span>
+              <strong>{{ d.attendanceSummary.manualAdjustedShifts }}</strong>
+            </div>
+            <div class="chip warn">
+              <span>Thiếu check-in/out</span>
+              <strong>{{ d.attendanceSummary.missingCheckInOutShifts }}</strong>
+            </div>
+            <div class="chip neutral">
+              <span>Vắng có phép</span>
+              <strong>{{ d.attendanceSummary.excusedAbsenceShifts }}</strong>
+            </div>
+            <div class="chip danger">
+              <span>Vắng không phép</span>
+              <strong>{{ d.attendanceSummary.unexcusedAbsenceShifts }}</strong>
+            </div>
+            <div class="chip neutral">
+              <span>Hủy ca</span>
+              <strong>{{ d.attendanceSummary.cancelledShifts }}</strong>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- CỘT PHẢI -->
+      <div class="column-stack">
+
+        <!-- ĐƠN NGHỈ PHÉP & ĐỔI CA GẦN ĐÂY -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Đơn nghỉ phép & đổi ca gần đây</h2>
+              <small>
+                Nghỉ phép: {{ d.requestsSummary.leaveRequests.total }} ·
+                Đổi ca: {{ d.requestsSummary.shiftChangeRequests.total }}
+              </small>
+            </div>
+            <div class="header-links">
+              <a routerLink="/employee/leave-requests" class="text-link">Nghỉ phép</a>
+              <a routerLink="/employee/shift-change-requests" class="text-link">Đổi ca</a>
+            </div>
+          </div>
+
+          @if (d.requestsSummary.recentRequests.length === 0) {
+            <div class="empty-state">Bạn chưa gửi đơn nghỉ phép hoặc yêu cầu đổi ca nào.</div>
+          } @else {
+            <div class="item-list">
+              @for (req of d.requestsSummary.recentRequests; track req.id) {
+                <div class="list-row">
+                  <div class="row-top">
+                    <span class="type-pill">{{ req.requestTypeLabel }}</span>
+                    <span class="badge" [ngClass]="requestBadgeClass(req.status)">{{ req.statusLabel }}</span>
+                  </div>
+                  <strong class="row-title">{{ req.title }}</strong>
+                  <p class="row-sub">{{ req.periodText }} · Gửi lúc {{ formatDateTimeUtc(req.createdAtUtc) }}</p>
+                  @if (req.rejectionReason) {
+                    <p class="rejection-text">Lý do từ chối: {{ req.rejectionReason }}</p>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- THÔNG BÁO MỚI NHẤT -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2>Thông báo mới nhất</h2>
+              <small>{{ d.relatedInfo.unreadNotificationsCount }} thông báo chưa đọc</small>
+            </div>
+            <a routerLink="/employee/notifications" class="text-link">Xem tất cả</a>
+          </div>
+
+          @if (d.relatedInfo.recentNotifications.length === 0) {
+            <div class="empty-state">Chưa có thông báo nào dành cho bạn.</div>
+          } @else {
+            <div class="item-list">
+              @for (n of d.relatedInfo.recentNotifications; track n.id) {
+                <div class="list-row" [class.unread]="!n.isRead">
+                  <div class="row-top">
+                    <strong class="row-title">{{ n.title }}</strong>
+                    @if (!n.isRead) {
+                      <span class="dot-unread">Mới</span>
+                    }
+                  </div>
+                  <p class="row-body">{{ n.message }}</p>
+                  <p class="row-sub">{{ formatDateTimeUtc(n.createdAtUtc) }}</p>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- THÀNH TÍCH CÁ NHÂN -->
+        <section class="card compact-card">
+          <div class="card-header">
+            <div>
+              <h2>Thành tích & huy hiệu</h2>
+              <small>
+                @if (d.relatedInfo.achievement.latestBadgeName) {
+                  Huy hiệu gần nhất: {{ d.relatedInfo.achievement.latestBadgeName }}
+                } @else {
+                  Chưa có huy hiệu nào được trao
+                }
+              </small>
+            </div>
+            <a routerLink="/employee/achievements" class="text-link">Xem tất cả</a>
+          </div>
+
+          <div class="achievement-bar">
+            <div>
+              <span>Tổng điểm</span>
+              <strong>{{ d.relatedInfo.achievement.totalPoints }}</strong>
+            </div>
+            <div>
+              <span>Số huy hiệu</span>
+              <strong>{{ d.relatedInfo.achievement.badgeCount }}</strong>
+            </div>
+            <div>
+              <span>Thứ hạng</span>
+              <strong>{{ d.relatedInfo.achievement.currentRank ? '#' + d.relatedInfo.achievement.currentRank : '—' }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- TIN NỘI BỘ MỚI NHẤT -->
+        @if (d.relatedInfo.recentInternalPosts.length > 0) {
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2>Tin tức nội bộ mới nhất</h2>
+                <small>Cập nhật từ công ty & Quản lý</small>
+              </div>
+              <a routerLink="/employee/internal-posts" class="text-link">Xem tất cả</a>
+            </div>
+
+            <div class="item-list">
+              @for (post of d.relatedInfo.recentInternalPosts; track post.id) {
+                <div class="list-row">
+                  <strong class="row-title">{{ post.title }}</strong>
+                  <p class="row-body">{{ post.excerpt }}</p>
+                  <p class="row-sub">
+                    {{ post.authorName }} · {{ formatDateTimeUtc(post.createdAtUtc) }} · {{ post.likesCount }} lượt thích
+                  </p>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+      </div>
+
+    </div>
+  }
+
+</div>
+

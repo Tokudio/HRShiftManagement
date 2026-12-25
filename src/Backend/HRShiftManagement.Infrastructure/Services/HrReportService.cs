@@ -1,4 +1,4 @@
-﻿using HRShiftManagement.Application.DTOs.Reports;
+using HRShiftManagement.Application.DTOs.Reports;
 using HRShiftManagement.Application.Interfaces;
 using HRShiftManagement.Domain.Enums;
 using HRShiftManagement.Infrastructure.Persistence.Context;
@@ -132,6 +132,7 @@ public sealed class HrReportService(
                 .AsNoTracking()
                 .Where(a =>
                     employeeIds.Contains(a.UserId) &&
+                    a.CheckedInAtUtc != null &&
                     a.CheckedInAtUtc <= nowUtc &&
                     a.CheckedOutAtUtc == null &&
                     a.ScheduledEndUtc > nowUtc)
@@ -297,16 +298,18 @@ public sealed class HrReportService(
             .GroupBy(a => 1)
             .Select(g => new
             {
-                CheckedInShifts = g.Count(),
+                CheckedInShifts = g.Count(a => a.CheckedInAtUtc != null),
 
                 CompletedShifts = g.Count(a =>
                     a.CheckedOutAtUtc != null),
 
                 LateCheckIns = g.Count(a =>
+                    a.CheckedInAtUtc != null &&
                     a.CheckedInAtUtc >
                     a.ScheduledStartUtc),
 
                 MissingCheckOuts = g.Count(a =>
+                    a.CheckedInAtUtc != null &&
                     a.CheckedOutAtUtc == null &&
                     a.ScheduledEndUtc <= nowUtc),
 

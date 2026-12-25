@@ -85,7 +85,7 @@ public sealed class AttendanceService(
 
         // Khong cho mo nhieu phien cham cong.
         if (await ownAttendances.AnyAsync(
-            item => item.CheckedOutAtUtc == null,
+            item => item.CheckedInAtUtc != null && item.CheckedOutAtUtc == null,
             ct))
         {
             throw OpenAttendanceExists();
@@ -178,6 +178,11 @@ public sealed class AttendanceService(
             throw AssignmentNotFound();
         }
 
+        if (attendance.CheckedInAtUtc is not { } checkedInAt)
+        {
+            throw new AttendanceConflictException("Ca làm việc này đã được Quản lý điều chỉnh trạng thái, không thể Check-out.");
+        }
+
         if (attendance.CheckedOutAtUtc is not null)
         {
             throw AlreadyCheckedOut();
@@ -185,7 +190,7 @@ public sealed class AttendanceService(
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        if (now < attendance.CheckedInAtUtc)
+        if (now < checkedInAt)
         {
             throw new AttendanceConflictException(
                 "Thời điểm Check-out không thể " +
@@ -193,7 +198,7 @@ public sealed class AttendanceService(
         }
 
         var minutes =
-            (now - attendance.CheckedInAtUtc).Ticks
+            (now - checkedInAt).Ticks
             / TimeSpan.TicksPerMinute;
 
         if (minutes > int.MaxValue)
@@ -250,7 +255,7 @@ public sealed class AttendanceService(
 
         var open = await ownAttendances
             .SingleOrDefaultAsync(
-                item => item.CheckedOutAtUtc == null,
+                item => item.CheckedInAtUtc != null && item.CheckedOutAtUtc == null,
                 ct);
 
         var openId = open?.Id;
@@ -418,6 +423,7 @@ public sealed class AttendanceService(
         CancellationToken ct)
     {
         var items = await GetAttendances(userId)
+            .Where(item => item.CheckedInAtUtc != null)
             .OrderByDescending(item =>
                 item.CheckedInAtUtc)
             .ThenByDescending(item => item.Id)
@@ -463,7 +469,7 @@ public sealed class AttendanceService(
             attendance.ShiftName,
             AsUtc(attendance.ScheduledStartUtc),
             AsUtc(attendance.ScheduledEndUtc),
-            AsUtc(attendance.CheckedInAtUtc),
+            AsUtc(attendance.CheckedInAtUtc ?? attendance.ScheduledStartUtc),
             attendance.CheckedOutAtUtc is DateTime checkedOutAt
                 ? AsUtc(checkedOutAt)
                 : null,

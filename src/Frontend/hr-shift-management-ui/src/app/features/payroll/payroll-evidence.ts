@@ -1,5 +1,7 @@
 import { Component, input } from '@angular/core';
-import { duration, localTime, money, warningLabel, warningSeverity, workDate } from './payroll-format';
+import {
+  attendanceStatusLabel, duration, localTime, money, roundedHoursLabel, warningLabel, warningSeverity, workDate,
+} from './payroll-format';
 import { Evidence, Money, Rate } from './payroll.models';
 
 @Component({
@@ -7,7 +9,13 @@ import { Evidence, Money, Rate } from './payroll.models';
   template: `
     <section class="pay-evidence">
       <div class="pay-metrics">
-        <div class="pay-card"><p>Giờ làm hợp lệ</p><strong>{{ duration(minutes()) }}</strong></div>
+        <div class="pay-card">
+          <p>Giờ làm hợp lệ</p>
+          <strong>{{ duration(minutes()) }}</strong>
+          @if (roundedHours() !== null) {
+            <p class="pay-muted">Làm tròn bậc 0,5h: {{ roundedLabel(roundedHours()) }}</p>
+          }
+        </div>
         <div class="pay-card"><p>Đơn giá theo giờ</p><strong>{{ rate() ? money(rate()?.hourlyRate) : 'Chưa thiết lập' }}</strong>
           @if (rate(); as applied) { <p>Hiệu lực {{ applied.effectiveMonth }}/{{ applied.effectiveYear }}</p> }
         </div>
@@ -26,24 +34,39 @@ import { Evidence, Money, Rate } from './payroll.models';
           </ul>
         </section>
       }
-      <h3>Chi tiết chấm công</h3>
+      <h3>Chi tiết chấm công từng ca</h3>
       @if (evidence().attendanceDetails.length) {
         <div class="pay-table" tabindex="0" role="region" aria-label="Chi tiết chấm công, cuộn ngang">
           <table>
-            <thead><tr><th scope="col">Ngày công / Ca</th><th scope="col">Giờ theo lịch</th><th scope="col">Vào / Ra</th>
-              <th scope="col" class="pay-number">Phút ghi / hợp lệ</th><th scope="col" class="pay-number">Thành tiền</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">Ngày công / Ca</th>
+                <th scope="col">Trạng thái ca</th>
+                <th scope="col">Vào / Ra</th>
+                <th scope="col" class="pay-number">Đi muộn</th>
+                <th scope="col" class="pay-number">Giờ hợp lệ (làm tròn 0,5h)</th>
+                <th scope="col" class="pay-number">Đơn giá</th>
+                <th scope="col" class="pay-number">Thành tiền</th>
+              </tr>
+            </thead>
             <tbody>
               @for (row of evidence().attendanceDetails; track row.attendanceId ?? row.originalShiftAssignmentId) {
                 <tr>
-                  <td><strong>{{ date(row.workDate) }}</strong><br>{{ row.shiftName }}
-                    @if (row.leaveCoverage === 2) { <p class="pay-muted">Phép cả ca</p> }
-                    @if (row.leaveCoverage === 1) { <p class="pay-muted">Phép một phần</p> }
+                  <td>
+                    <strong>{{ date(row.workDate) }}</strong><br>{{ row.shiftName }}
+                    <p class="pay-muted">{{ time(row.scheduledStartUtc) }} – {{ time(row.scheduledEndUtc) }}</p>
+                    @if (row.adjustmentReason) { <p class="pay-muted">Lý do: {{ row.adjustmentReason }}</p> }
                     @for (warning of row.warnings; track $index) { <p class="pay-muted">{{ label(warning.code) }}</p> }
                   </td>
-                  <td>{{ time(row.scheduledStartUtc) }}<br>{{ time(row.scheduledEndUtc) }}</td>
+                  <td><span class="pay-tag">{{ statusLabel(row.attendanceStatus, row.isPaidLeave) }}</span></td>
                   <td>{{ time(row.checkedInAtUtc) }}<br>{{ time(row.checkedOutAtUtc) }}</td>
-                  <td class="pay-number">{{ row.recordedWorkingMinutes ?? '—' }} / {{ row.validWorkingMinutes }}</td>
-                  <td class="pay-number">{{ money(row.estimatedAmount) }}</td>
+                  <td class="pay-number">{{ row.lateMinutes && row.lateMinutes > 0 ? row.lateMinutes + ' phút' : 'Đúng giờ' }}</td>
+                  <td class="pay-number">
+                    <strong>{{ roundedLabel(row.roundedHours ?? (row.validWorkingMinutes / 60)) }}</strong>
+                    <br><span class="pay-muted">({{ duration(row.validWorkingMinutes) }})</span>
+                  </td>
+                  <td class="pay-number">{{ row.appliedHourlyRate != null ? money(row.appliedHourlyRate) : '—' }}</td>
+                  <td class="pay-number"><strong>{{ money(row.estimatedAmount) }}</strong></td>
                 </tr>
               }
             </tbody>
@@ -64,11 +87,14 @@ import { Evidence, Money, Rate } from './payroll.models';
 export class PayrollEvidenceView {
   readonly evidence = input.required<Evidence>();
   readonly minutes = input.required<number>();
+  readonly roundedHours = input<number | null>(null);
   readonly rate = input<Rate | null>(null);
   readonly amount = input<Money | null>(null);
   readonly official = input(false);
   protected readonly money = money;
   protected readonly duration = duration;
+  protected readonly roundedLabel = roundedHoursLabel;
+  protected readonly statusLabel = attendanceStatusLabel;
   protected readonly time = localTime;
   protected readonly date = workDate;
   protected readonly label = warningLabel;

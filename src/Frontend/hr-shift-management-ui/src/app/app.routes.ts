@@ -48,10 +48,10 @@ const managerGuard: CanActivateFn = () => {
       ]);
     }
 
-    // Employee chuyen ve lich ca nhan
+    // Employee chuyen ve trang tong quan
     if (role === 'employee') {
       return router.createUrlTree([
-        '/employee/schedule'
+        '/employee/dashboard'
       ]);
     }
 
@@ -300,19 +300,19 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        redirectTo: 'schedule'
+        redirectTo: 'dashboard'
       },
 
 
       // ========================================
       // TONG QUAN EMPLOYEE
-      // TAM THOI CHUYEN VE LICH LAM VIEC
       // ========================================
 
       {
         path: 'dashboard',
-        pathMatch: 'full',
-        redirectTo: 'schedule'
+        loadComponent: () =>
+          import('./features/employee/dashboard/employee-dashboard')
+            .then(m => m.EmployeeDashboard)
       },
 
 

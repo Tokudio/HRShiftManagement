@@ -22,16 +22,15 @@ public sealed class AttendanceSqlServerModelTests
             ddl);
         Assert.Contains("FOREIGN KEY ([ShiftAssignmentId]) REFERENCES [ShiftAssignments] ([Id]) ON DELETE SET NULL", ddl);
         Assert.Contains("UNIQUE INDEX [IX_Attendances_OriginalShiftAssignmentId] ON [Attendances] ([OriginalShiftAssignmentId])", ddl);
-        Assert.Contains("UNIQUE INDEX [IX_Attendances_UserId_Open] ON [Attendances] ([UserId]) WHERE [CheckedOutAtUtc] IS NULL", ddl);
+        Assert.Contains("UNIQUE INDEX [IX_Attendances_UserId_Open] ON [Attendances] ([UserId]) WHERE [CheckedInAtUtc] IS NOT NULL AND [CheckedOutAtUtc] IS NULL", ddl);
         Assert.Contains("ON [Attendances] ([UserId], [CheckedInAtUtc] DESC, [Id] DESC)", ddl);
         Assert.Contains("([ScheduledEndUtc] > [ScheduledStartUtc])", ddl);
-        Assert.Contains("([CheckedOutAtUtc] IS NULL OR [CheckedOutAtUtc] >= [CheckedInAtUtc])", ddl);
+        Assert.Contains("([CheckedOutAtUtc] IS NULL OR ([CheckedInAtUtc] IS NOT NULL AND [CheckedOutAtUtc] >= [CheckedInAtUtc]))", ddl);
         Assert.Contains("([ActualWorkingMinutes] IS NULL OR [ActualWorkingMinutes] >= 0)", ddl);
-        Assert.Contains("([CheckedOutAtUtc] IS NULL AND [ActualWorkingMinutes] IS NULL) OR " +
-            "([CheckedOutAtUtc] IS NOT NULL AND [ActualWorkingMinutes] IS NOT NULL)", ddl);
+        Assert.Contains("([CheckedOutAtUtc] IS NULL AND [ActualWorkingMinutes] IS NULL) OR ([CheckedOutAtUtc] IS NOT NULL AND [CheckedInAtUtc] IS NOT NULL AND [ActualWorkingMinutes] IS NOT NULL)", ddl);
         Assert.Contains("([ShiftAssignmentId] IS NULL OR [ShiftAssignmentId] = [OriginalShiftAssignmentId])", ddl);
+        Assert.Contains("[AdjustmentStatus] IN ('None', 'ManualAdjusted', 'ExcusedAbsence', 'UnexcusedAbsence', 'Cancelled')", ddl);
         Assert.Contains("20261201133748_AddAttendance", db.Database.GetMigrations());
-        // Phát hiện mọi thay đổi model sau khi đã đưa ShiftChangeRequests vào snapshot.
         Assert.False(db.Database.HasPendingModelChanges());
     }
 }

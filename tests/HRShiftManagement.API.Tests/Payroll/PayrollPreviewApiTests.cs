@@ -7,7 +7,7 @@ namespace HRShiftManagement.API.Tests.Payroll;
 
 public sealed class PayrollPreviewApiTests
 {
-    private const string Url = "/api/payroll/preview?year=2026&month=11";
+    private const string Url = "/api/payroll/preview?fromDate=2026-11-01&toDate=2026-11-15";
 
     [Fact]
     public async Task PreviewRequiresActiveManagerJwt()
@@ -27,10 +27,10 @@ public sealed class PayrollPreviewApiTests
     }
 
     [Theory]
-    [InlineData("?year=2026&month=13")]
-    [InlineData("?year=1999&month=11")]
-    [InlineData("?year=2026")]
-    [InlineData("?month=11")]
+    [InlineData("?fromDate=2026-11-20&toDate=2026-11-10")]
+    [InlineData("?fromDate=1999-11-01&toDate=1999-11-10")]
+    [InlineData("?fromDate=2026-11-01")]
+    [InlineData("?toDate=2026-11-15")]
     public async Task InvalidPeriodReturnsBadRequest(string query)
     {
         using var app = new SalaryRatesApiTests.TestApplication();
@@ -53,8 +53,9 @@ public sealed class PayrollPreviewApiTests
         var preview = await response.Content.ReadFromJsonAsync<PayrollPreviewResponse>();
         Assert.NotNull(preview);
         Assert.Equal(includeEmployee ? 1 : 0, preview.TotalEmployees);
+        Assert.True(preview.IsToDateExcludedToday);
         Assert.True(preview.HasBlockingWarnings);
-        Assert.Contains("PayrollPeriodNotClosed", preview.BlockingCodes);
+        Assert.Contains("PayrollNoUnpaidShifts", preview.BlockingCodes);
         if (includeEmployee)
         {
             var employee = Assert.Single(preview.Employees);

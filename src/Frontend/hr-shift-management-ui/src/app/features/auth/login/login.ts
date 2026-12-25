@@ -46,7 +46,7 @@ export class Login {
         } else if (role === 'manager') {
           this.router.navigate(['/shifts']);
         } else if (role === 'employee') {
-          this.router.navigate(['/my-schedule']);
+          this.router.navigate(['/employee/dashboard']);
         } else {
           this.router.navigate(['/home']);
         }

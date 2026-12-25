@@ -1,4 +1,4 @@
-﻿using HRShiftManagement.Application.DTOs.Performance;
+using HRShiftManagement.Application.DTOs.Performance;
 using HRShiftManagement.Application.Interfaces;
 using HRShiftManagement.Domain.Entities;
 using HRShiftManagement.Domain.Enums;
@@ -221,7 +221,7 @@ public sealed class ManagerPerformanceService(
                 UserId = g.Key,
 
                 // Tong so ca da check-in
-                CheckedInShifts = g.Count(),
+                CheckedInShifts = g.Count(a => a.CheckedInAtUtc != null),
 
                 // So ca da hoan thanh
                 CompletedShifts = g.Count(a =>
@@ -229,11 +229,13 @@ public sealed class ManagerPerformanceService(
 
                 // So lan di tre
                 LateCheckIns = g.Count(a =>
+                    a.CheckedInAtUtc != null &&
                     a.CheckedInAtUtc >
                     a.ScheduledStartUtc),
 
                 // Het ca nhung chua check-out
                 MissingCheckOuts = g.Count(a =>
+                    a.CheckedInAtUtc != null &&
                     a.CheckedOutAtUtc == null &&
                     a.ScheduledEndUtc <= nowUtc),
 

@@ -1,4 +1,4 @@
-﻿using HRShiftManagement.Domain.Entities;
+using HRShiftManagement.Domain.Entities;
 using HRShiftManagement.Domain.Enums;
 using HRShiftManagement.Infrastructure.Services;
 using HRShiftManagement.Infrastructure.Tests.Fixtures;
@@ -61,7 +61,7 @@ public sealed class ManagerAttendanceReportTests : IAsyncLifetime
 
         var row = Assert.Single(result.Items);
 
-        Assert.Equal("MissingCheckIn", row.Status);
+        Assert.Equal("MissingCheckInOut", row.Status);
         Assert.Null(row.CheckedInAtUtc);
     }
 
@@ -93,7 +93,7 @@ public sealed class ManagerAttendanceReportTests : IAsyncLifetime
             default);
 
         Assert.Equal(
-            "MissingCheckOut",
+            "MissingCheckInOut",
             Assert.Single(result.Items).Status);
     }
 
