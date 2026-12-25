@@ -5,10 +5,24 @@ namespace HRShiftManagement.Application.DTOs.Messaging;
 
 public sealed class SendMessageRequest
 {
-    [Required(ErrorMessage = "Nội dung tin nhắn không được để trống.")]
     [StringLength(Message.ContentMaxLength, ErrorMessage = "Nội dung tin nhắn không được vượt quá 5000 ký tự.")]
-    public string Content { get; set; } = string.Empty;
+    public string? Content { get; set; }
 }
+
+public sealed record MessageAttachmentResponse(
+    string OriginalFileName,
+    string ContentType,
+    long FileSizeBytes,
+    bool IsImage,
+    string DownloadUrl);
+
+public sealed record MessageAttachmentFileResult(
+    Stream Stream,
+    string OriginalFileName,
+    string ContentType,
+    bool IsImage);
+
+public sealed class MessagingForbiddenException(string message) : Exception(message);
 
 public sealed record EmployeeConversationResponse(
     bool Exists,
@@ -24,7 +38,8 @@ public sealed record MessageItemResponse(
     string SenderRole,
     bool IsMine,
     string Content,
-    DateTimeOffset SentAtUtc);
+    DateTimeOffset SentAtUtc,
+    MessageAttachmentResponse? Attachment = null);
 
 public sealed record MessagePageResponse(
     Guid? ConversationId,
@@ -43,7 +58,10 @@ public sealed record AdminConversationListItemResponse(
     string? LastMessageContent,
     string? LastMessageSenderRole,
     DateTimeOffset? LastMessageAtUtc,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    bool LastMessageHasAttachment = false,
+    bool LastMessageIsImage = false,
+    string? LastMessageAttachmentName = null);
 
 public sealed record AdminConversationPageResponse(
     IReadOnlyList<AdminConversationListItemResponse> Items,

@@ -1,4 +1,5 @@
 using HRShiftManagement.Application.DTOs.Messaging;
+using HRShiftManagement.Domain.Enums;
 
 namespace HRShiftManagement.Application.Interfaces;
 
@@ -21,6 +22,12 @@ public interface IMessagingService
         SendMessageRequest request,
         CancellationToken ct);
 
+    Task<MessageItemResponse> SendEmployeeMessageAsync(
+        Guid employeeId,
+        string? content,
+        MessageAttachmentUpload? attachment,
+        CancellationToken ct);
+
     Task<AdminConversationPageResponse> GetAdminConversationsAsync(
         Guid adminId,
         string? search,
@@ -41,5 +48,18 @@ public interface IMessagingService
         Guid adminId,
         Guid conversationId,
         SendMessageRequest request,
+        CancellationToken ct);
+
+    Task<MessageItemResponse> SendAdminMessageAsync(
+        Guid adminId,
+        Guid conversationId,
+        string? content,
+        MessageAttachmentUpload? attachment,
+        CancellationToken ct);
+
+    Task<MessageAttachmentFileResult> GetAttachmentAsync(
+        Guid currentUserId,
+        UserRole currentUserRole,
+        Guid messageId,
         CancellationToken ct);
 }

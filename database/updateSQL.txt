@@ -10,14 +10,15 @@ Pull code → xác minh đích và audit → tạm dừng tác vụ ghi → back
 xác minh → chạy từng script còn thiếu → kiểm tra schema → khởi động lại ứng
 dụng → kiểm thử các chức năng của baseline.
 
-Đồng bộ nhanh đến #13 trong SSMS
+Đồng bộ nhanh đến #15 trong SSMS
 
 1) Pull code mới nhất trên nhánh nhóm công bố. Xác minh đích và lịch sử theo mục 1 và 2.
 2) Dừng Backend và mọi tác vụ ghi. Tạo Full Backup COPY_ONLY, CHECKSUM và
    kiểm tra HEADERONLY, VERIFYONLY theo mục 3.
 3) Mở SSMS, chọn đúng database HRShiftManagementDb, mở database/Scripts/UpdateTeamDatabase.sql.
    Điền @ExpectedInstance và @ExpectedDatabase, rồi chạy toàn bộ file.
-4) Script hỗ trợ history là prefix liên tục từ #3 đến #13, ProductVersion 9.0.2.
+4) Script hỗ trợ history là prefix liên tục từ #3 đến #14 (có hoặc chưa có
+   20261214014107_AddInternalNewsTables), ProductVersion 9.0.2, để đồng bộ đủ 15 migration.
    Script chỉ thêm migration còn thiếu. Nếu lỗi, rollback cả đợt. Nếu sai
    baseline, dừng để audit. Chọn script tổng hợp hoặc từng script, một lần
    cho mỗi migration. Không chạy thêm dotnet ef database update.
@@ -70,11 +71,13 @@ Lịch sử mong đợi, tất cả ProductVersion 9.0.2
   #6  20261202021603_AddLeaveRequests
   #7  20261202090215_AddShiftChangeRequests
   #8  20261206032034_AddLeaveRequestReview
-  #9  20261214025313_AddEmployeeSalaryRates
-  #10 20261215001219_AddPayrollManagement
-  #11 20261215012725_AddEmployeeAchievements
-  #12 20261221022409_AddEmployeeAdminMessaging
-  #13 20261223143320_AddShiftChangeRequestReview
+  #9  20261214014107_AddInternalNewsTables
+  #10 20261214025313_AddEmployeeSalaryRates
+  #11 20261215001219_AddPayrollManagement
+  #12 20261215012725_AddEmployeeAchievements
+  #13 20261221022409_AddEmployeeAdminMessaging
+  #14 20261223143320_AddShiftChangeRequestReview
+  #15 20261225145830_AddMessageAttachments
 
 - Sau #3, baseline gồm dbo.__EFMigrationsHistory, dbo.Users, dbo.RefreshTokens,
   dbo.Shifts, dbo.ShiftAssignments và dbo.EmployeeProfiles.
@@ -502,14 +505,20 @@ foreach ($file in $sampleImages) {
    thái hoạt động và chưa có lượt trao. Giữ nguyên nội dung PNG khi bàn
    giao vì ImagePath của mỗi dòng seed khớp SHA-256 của tệp đi kèm.
 
-12. NHẮN TIN HỖ TRỢ EMPLOYEE – HR/ADMIN — MIGRATION #12
+12. NHẮN TIN HỖ TRỢ NHÂN VIÊN – QUẢN LÝ / ADMIN & TỆP ĐÍNH KÈM (#13 & #15)
 
 1) Pull code mới nhất trên nhánh bàn giao.
 2) Dừng Backend và tạo Full Backup COPY_ONLY, CHECKSUM của HRShiftManagementDb.
 3) Mở SSMS và chọn đúng database HRShiftManagementDb.
-4) Chạy database/Scripts/UpdateTeamDatabase.sql (hỗ trợ tự động nâng từ #3–#11 lên #12)
-   hoặc chạy riêng database/Scripts/AddEmployeeAdminMessaging.sql nếu đã có đủ #1–#11.
+4) Chạy database/Scripts/UpdateTeamDatabase.sql (hỗ trợ tự động nâng lên đủ 15 migration,
+   bao gồm cả 20261214014107_AddInternalNewsTables và 20261225145830_AddMessageAttachments).
    Điền đúng @ExpectedInstance và @ExpectedDatabase trước khi chạy.
-5) Khởi động lại Backend và Frontend:
-   - Employee mở mục "Tin nhắn hỗ trợ" (/employee/messages) để gửi tin nhắn.
-   - Admin mở mục "Tin nhắn hỗ trợ" (/admin/messages) để xem danh sách và phản hồi.
+   Hoặc chạy lệnh EF Core:
+   dotnet ef database update --project src/Backend/HRShiftManagement.Infrastructure --startup-project src/Backend/HRShiftManagement.API
+5) Lưu trữ tệp đính kèm tin nhắn ngoài wwwroot:
+   - Mặc định lưu tại %LocalAppData%\HRShiftManagement\MessageAttachments (có thể ghi đè qua MessageAttachments:Path).
+   - Giới hạn tối đa 10 MB/tệp; chỉ cho phép ảnh (.jpg, .jpeg, .png, .webp, .gif) và tài liệu (.pdf, .doc, .docx, .xls, .xlsx, .txt).
+   - Bảo mật truy cập qua GET /api/messages/{messageId}/attachment yêu cầu JWT hợp lệ (chỉ chủ hội thoại hoặc Quản lý/Admin đang Active).
+6) Khởi động lại Backend và Frontend:
+   - Nhân viên mở mục "Tin nhắn hỗ trợ" (/employee/messages) để gửi chữ, ảnh hoặc tài liệu.
+   - Quản lý / Admin mở mục "Tin nhắn hỗ trợ" (/manager/messages hoặc /admin/messages) để xem, tải tệp và phản hồi.
