@@ -129,3 +129,42 @@
     font-size: 1.625rem;
   }
 }
+// ============================================
+// ADMIN TYPOGRAPHY
+// Chuan hoa tieu de cac trang Admin
+// ============================================
+
+.admin-layout.workspace-shell
+main.page-content.workspace-content h1 {
+
+  margin: 0 0 8px;
+
+  font-family: 'Segoe UI', system-ui, sans-serif;
+
+  font-size: 24px;
+
+  font-weight: 700;
+
+  font-style: normal;
+
+  line-height: 1.3;
+
+  letter-spacing: normal;
+
+  color: #172b4d;
+
+  overflow-wrap: anywhere;
+}
+
+// ============================================
+// RESPONSIVE MOBILE
+// ============================================
+
+@media (max-width: 768px) {
+
+  .admin-layout.workspace-shell
+  main.page-content.workspace-content h1 {
+
+    font-size: 21px;
+  }
+}
